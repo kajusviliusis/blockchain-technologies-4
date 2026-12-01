@@ -1,0 +1,14 @@
+{
+  "name": "marketplace-dapp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "node": "hardhat node --hostname 127.0.0.1 --port 8545"
+  },
+  "devDependencies": {
+    "ethers": "6.15.0",
+    "hardhat": "3.21.2",
+    "solc": "0.8.30"
+  }
+}
