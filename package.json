@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "node": "hardhat node --hostname 127.0.0.1 --port 8545"
+    "node": "hardhat node --hostname 127.0.0.1 --port 8545",
+    "compile": "node scripts/compile.mjs"
   },
   "devDependencies": {
     "ethers": "6.15.0",
