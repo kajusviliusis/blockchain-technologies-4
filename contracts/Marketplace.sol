@@ -70,4 +70,41 @@ contract Marketplace {
 
         emit ProductListed(name, productPrice);
     }
+
+    // payable leidzia gauti ETH o msg.sender ir msg.value nurodo siunteja ir suma
+    function purchase() external payable inStatus(OrderStatus.Available) {
+        require(msg.sender != seller, "Seller cannot purchase");
+        require(msg.value == price, "Incorrect payment amount");
+
+        order.buyer = msg.sender;
+        order.escrowedAmount = msg.value;
+        order.status = OrderStatus.Purchased;
+
+        emit OrderPurchased(msg.sender, msg.value);
+    }
+
+    function confirmOrder(address courier) external onlySeller inStatus(OrderStatus.Purchased) {
+        require(courier != address(0), "Courier cannot be zero address");
+        require(courier != seller && courier != order.buyer, "Courier must be distinct");
+
+        order.courier = courier;
+        order.status = OrderStatus.Confirmed;
+
+        emit OrderConfirmed(courier);
+    }
+
+    function confirmDelivery() external onlyCourier inStatus(OrderStatus.Confirmed) {
+        order.status = OrderStatus.Delivered;
+
+        emit OrderDelivered(msg.sender);
+    }
+
+    function confirmReceipt() external onlyBuyer inStatus(OrderStatus.Delivered) {
+        // uzrakinta suma tampa pardavejo kreditu be ETH pervedimo
+        credits[seller] += order.escrowedAmount;
+        order.escrowedAmount = 0;
+        order.status = OrderStatus.Completed;
+
+        emit OrderCompleted(msg.sender);
+    }
 }
