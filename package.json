@@ -6,7 +6,8 @@
   "scripts": {
     "node": "hardhat node --hostname 127.0.0.1 --port 8545",
     "compile": "node scripts/compile.mjs",
-    "deploy": "npm run compile && node scripts/deploy.mjs"
+    "deploy": "npm run compile && node scripts/deploy.mjs",
+    "test": "npm run compile && node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "ethers": "6.15.0",
