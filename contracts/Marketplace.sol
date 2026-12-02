@@ -107,4 +107,27 @@ contract Marketplace {
 
         emit OrderCompleted(msg.sender);
     }
+
+    function cancelOrder() external onlyBuyer inStatus(OrderStatus.Purchased) {
+        // atsaukiant uzrakinta suma tampa pirkejo kreditu
+        credits[order.buyer] += order.escrowedAmount;
+        order.escrowedAmount = 0;
+        order.status = OrderStatus.Cancelled;
+
+        emit OrderCancelled(msg.sender);
+    }
+
+    function withdraw() external {
+        uint256 amount = credits[msg.sender];
+        require(amount > 0, "No funds to withdraw");
+
+        // nuliname kredita pries ETH pervedima kad isvengtume reentrancy
+        credits[msg.sender] = 0;
+
+        // jei pervedimas nepavyksta revert atkuria kredita
+        (bool success, ) = msg.sender.call{value: amount}("");
+        require(success, "Transfer failed");
+
+        emit FundsWithdrawn(msg.sender, amount);
+    }
 }
