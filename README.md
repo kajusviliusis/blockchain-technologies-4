@@ -1,0 +1,123 @@
+# Decentralizuota prekyvietė
+
+## Projekto aprašymas
+
+Išmanioji sutartis valdo prekės pirkimo, pristatymo ir atsiskaitymo procesą. Ji laikinai saugo pirkėjo lėšas (angl. *escrow*). Pardavėjas gali jas atsiimti tik pirkėjui patvirtinus prekės gavimą. Iki pardavėjo patvirtinimo pirkėjas gali atšaukti užsakymą ir susigrąžinti lėšas.
+
+## Dalyviai
+
+| Dalyvis | Teisės ir atsakomybės |
+| --- | --- |
+| Pardavėjas | Nustato prekę ir kainą diegdamas sutartį, patvirtina užsakymą, paskiria kurjerį ir atsiima mokėjimą. |
+| Pirkėjas | Perka prekę, atšaukia nepatvirtintą užsakymą ir atsiima grąžinamas lėšas arba patvirtina prekės gavimą. |
+| Kurjeris | Patvirtina prekės pristatymą. |
+
+Pardavėjas negali pirkti savo prekės. Visų trijų dalyvių adresai turi skirtis, o kurjerio adresas negali būti nulinis.
+
+## Užsakymo eiga
+
+| Būsena | Funkcija | Rezultatas |
+| --- | --- | --- |
+| `Available` | `constructor` | Nustatoma prekė ir kaina. |
+| `Purchased` | `purchase()` | Pirkėjas sumoka tikslią kainą. |
+| `Confirmed` | `confirmOrder(courier)` | Pardavėjas paskiria kurjerį ir patvirtina užsakymą. |
+| `Delivered` | `confirmDelivery()` | Kurjeris patvirtina pristatymą. |
+| `Completed` | `confirmReceipt()` | Lėšos priskiriamos pardavėjui. |
+| `Cancelled` | `cancelOrder()` | Lėšos priskiriamos pirkėjui. |
+
+Sutartis tikrina dalyvių teises, užsakymo būseną ir įvesties duomenis. Svarbūs veiksmai registruojami transakcijų įvykių žurnaluose. `Completed` ir `Cancelled` yra galutinės būsenos.
+
+## Sekų diagrama
+
+```mermaid
+sequenceDiagram
+    actor B as Pirkėjas
+    participant M as Sutartis
+    actor S as Pardavėjas
+    actor C as Kurjeris
+
+    S->>M: Diegimas (prekė, kaina)
+    B->>M: purchase() + ETH
+
+    alt Užsakymas vykdomas
+        S->>M: confirmOrder(courier)
+        C->>M: confirmDelivery()
+        B->>M: confirmReceipt()
+        S->>M: withdraw()
+        M-->>S: ETH
+    else Atšaukimas iki patvirtinimo
+        B->>M: cancelOrder()
+        B->>M: withdraw()
+        M-->>B: ETH
+    end
+```
+
+Pateikti du alternatyvūs scenarijai: sėkmingas užsakymas ir jo atšaukimas iki pardavėjo patvirtinimo. Abiem atvejais lėšos pervedamos tik iškvietus `withdraw()`.
+
+## Lėšų valdymas
+
+- `order.escrowedAmount` – užsakymui rezervuotos lėšos wei vienetais.
+- `credits` – suma, kurią konkretus dalyvis gali atsiimti.
+- `withdraw()` – perveda dalyviui priklausančias lėšas, nekeisdama užsakymo būsenos.
+
+Taikomas *Checks-Effects-Interactions* principas: pirmiausia patikrinama suma, tada kreditas nustatomas į nulį ir tik tuomet pervedami ETH. Taip neleidžiama pakartotinai atsiimti tų pačių lėšų. Nepavykus pervedimui, būsenos pakeitimai atšaukiami.
+
+## Naudojamos technologijos
+
+| Technologija | Versija ir paskirtis |
+| --- | --- |
+| Node.js | 25.8.1 – skriptams ir testams |
+| npm | 11.11.0 – priklausomybėms valdyti |
+| Solidity / solc | 0.8.30 – sutarties programavimui ir kompiliavimui |
+| Hardhat | 3.21.2 – vietiniam Ethereum tinklui |
+| ethers.js | 6.15.0 – sąveikai su sutartimi |
+| JavaScript | ES moduliai (`.mjs`), `node:test` ir `node:assert/strict` |
+
+## Projekto paleidimas
+
+Pirmame terminale:
+
+```bash
+npm ci
+npm run node
+```
+
+Antrame terminale:
+
+```bash
+npm run deploy
+```
+
+Sutartis sukompiliuojama ir įdiegiama nurodant prekę „Mechanical Keyboard“, kurios kaina – 1 ETH. RPC adresas – `http://127.0.0.1:8545`, grandinės identifikatorius (chain ID) – `31337`.
+
+| Hardhat paskyra | Vaidmuo |
+| --- | --- |
+| 0 | Pardavėjas |
+| 1 | Pirkėjas |
+| 2 | Kurjeris |
+| 3 | Pašalinė paskyra testams |
+
+Faile `deployment.json` išsaugomas sutarties adresas, tinklo identifikatorius ir ABI (sutarties sąsajos aprašas). Failas neįtraukiamas į Git.
+
+Norint pradėti nuo pradinės būsenos, reikia dar kartą vykdyti `npm run deploy`. Iš naujo paleidus Hardhat tinklą, ankstesnė jo būsena neišsaugoma.
+
+## Testavimas
+
+Veikiant vietiniam tinklui, antrame terminale vykdoma komanda:
+
+```bash
+npm test
+```
+
+Kiekvienam testui įdiegiama atskira sutartis. Tikrinami 8 scenarijai: pradinė būsena, sėkmingas pirkimas ir atsiskaitymas, atšaukimas ir lėšų grąžinimas, netinkama mokėjimo suma, svetimo dalyvio pristatymo patvirtinimas, gavimo patvirtinimas iki pristatymo, atšaukimas po pardavėjo patvirtinimo ir pakartotinis lėšų atsiėmimas.
+
+**Rezultatas:** visi 8 testai įvykdyti sėkmingai.
+
+## Apribojimai
+
+Sutartis skirta vienai prekei ir vienam užsakymui. Ji negali savarankiškai patikrinti fizinio pristatymo ar prekės kokybės. Ginčų sprendimas ir terminai nenumatyti. Jei po pardavėjo patvirtinimo kurjeris arba pirkėjas neatlieka savo veiksmo, lėšos gali likti užrakintos neribotam laikui.
+
+## DI naudojimas
+
+- „ChatGPT“ naudotas įgyvendinimo planui rengti ir kodui peržiūrėti.
+- „Codex“ naudotas testams ir dokumentacijai rengti bei tobulinti.
