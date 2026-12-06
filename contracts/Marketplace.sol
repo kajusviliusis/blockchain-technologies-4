@@ -25,7 +25,7 @@ contract Marketplace {
     uint256 public immutable price;
 
     Order public order;
-    // kiek ETH (wei) kiekvienas dalyvis gali atsiimti
+    // kiek ETH (wei) kiekvienas dalyvis gali atsiimti (panasu i Map<String, BigInteger>)
     mapping(address => uint256) public credits;
 
     event ProductListed(string name, uint256 price);
@@ -38,8 +38,9 @@ contract Marketplace {
 
     // dalyviu teisiu tikrinimas
     modifier onlySeller() {
+        // msg.sender - nurodo funkcijos iskvietejo adresa
         require(msg.sender == seller, "Only seller");
-        _;
+        _; // vieta kur vykdomas modifikatoriumi apgaubtas kodas
     }
 
     modifier onlyBuyer() {
@@ -121,10 +122,11 @@ contract Marketplace {
         uint256 amount = credits[msg.sender];
         require(amount > 0, "No funds to withdraw");
 
-        // nuliname kredita pries ETH pervedima kad isvengtume reentrancy
+        // nuliname kredita pries ETH pervedima
         credits[msg.sender] = 0;
 
         // jei pervedimas nepavyksta revert atkuria kredita
+        // call grazina - bool success ir bytes data - mums reikia tik 1 reiksmes
         (bool success, ) = msg.sender.call{value: amount}("");
         require(success, "Transfer failed");
 
