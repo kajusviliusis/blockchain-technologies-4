@@ -25,7 +25,7 @@ Pardavėjas negali pirkti savo prekės. Visų trijų dalyvių adresai turi skirt
 | `Completed` | `confirmReceipt()` | Lėšos priskiriamos pardavėjui. |
 | `Cancelled` | `cancelOrder()` | Lėšos priskiriamos pirkėjui. |
 
-Sutartis tikrina dalyvių teises, užsakymo būseną ir įvesties duomenis. Svarbūs veiksmai registruojami transakcijų įvykių žurnaluose. `Completed` ir `Cancelled` yra galutinės būsenos.
+Sutartis tikrina dalyvių teises, užsakymo būseną ir įvesties duomenis. Svarbūs būsenos pokyčiai registruojami sutarties įvykiais (angl. events). `Completed` ir `Cancelled` yra galutinės būsenos.
 
 ## Sekų diagrama
 
@@ -57,41 +57,54 @@ Pateikti du alternatyvūs scenarijai: sėkmingas užsakymas ir jo atšaukimas ik
 ## Lėšų valdymas
 
 - `order.escrowedAmount` – užsakymui rezervuotos lėšos wei vienetais.
-- `credits` – suma, kurią konkretus dalyvis gali atsiimti.
-- `withdraw()` – perveda dalyviui priklausančias lėšas, nekeisdama užsakymo būsenos.
+- `credits` – kiekvienai paskyrai priklausančios atsiimamos lėšos.
+- `withdraw()` – dalyviui priklausančių lėšų atsiėmimas.
 
-Taikomas *Checks-Effects-Interactions* principas: pirmiausia patikrinama suma, tada kreditas nustatomas į nulį ir tik tuomet pervedami ETH. Taip neleidžiama pakartotinai atsiimti tų pačių lėšų. Nepavykus pervedimui, būsenos pakeitimai atšaukiami.
+Taikomas *Checks-Effects-Interactions* principas: patikrinama suma, kreditas nustatomas į nulį ir tik tada pervedamas ETH. Taip išvengiama pakartotinio tų pačių lėšų atsiėmimo. Nepavykus pervedimui, transakcijos atlikti būsenos pakeitimai atšaukiami.
 
 ## Naudojamos technologijos
 
-| Technologija | Versija ir paskirtis |
+| Technologija | Paskirtis |
 | --- | --- |
-| Node.js | 25.8.1 – skriptams ir testams |
-| npm | 11.11.0 – priklausomybėms valdyti |
-| Solidity / solc | 0.8.30 – sutarties programavimui ir kompiliavimui |
-| Hardhat | 3.21.2 – vietiniam Ethereum tinklui |
-| ethers.js | 6.15.0 – sąveikai su sutartimi |
-| React / React DOM | 18.3.1 – naudotojo sąsajai |
-| TypeScript | 5.9.3 – sąsajos tipams tikrinti |
-| Vite / Sass | 7.3.8 / 1.109.0 – sąsajai paleisti, kurti ir stiliams kompiliuoti |
-| JavaScript | ES moduliai (`.mjs`), `node:test` ir `node:assert/strict` |
+| Solidity | Išmanioji sutartis |
+| Hardhat | Vietinis Ethereum tinklas |
+| ethers.js | Sąveika su išmaniąja sutartimi |
+| React, TypeScript, SCSS | Vartotojo sąsaja |
+| Vite | Sąsajos kūrimas ir paleidimas |
+| Node.js | Skriptai ir automatiniai testai |
+| MetaMask | Piniginė ir transakcijų pasirašymas |
 
 ## Projekto paleidimas
 
-Pirmame terminale:
+Visas komandas vykdykite projekto šakniniame aplanke. Naudota Node.js 25.8.1 versija.
+
+**1. Vietinio tinklo paleidimas**
 
 ```bash
 npm ci
 npm run node
 ```
 
-Antrame terminale:
+**2. Sutarties diegimas (kitame terminale)**
 
 ```bash
 npm run deploy
 ```
 
-Sutartis sukompiliuojama ir įdiegiama nurodant prekę „Mechaninė klaviatūra“, kurios kaina – 1 ETH. RPC adresas – `http://127.0.0.1:8545`, grandinės identifikatorius (chain ID) – `31337`.
+Sukuriama nauja sutartis su preke „Mechaninė klaviatūra“, kurios kaina – 1 ETH.
+
+**3. MetaMask konfigūracija**
+
+| Parametras | Reikšmė |
+| --- | --- |
+| Tinklo pavadinimas | Hardhat Local |
+| RPC adresas | http://127.0.0.1:8545 |
+| Tinklo ID | 31337 |
+| Valiuta | ETH |
+
+Importuokite vietinio „Hardhat“ mazgo terminale pateiktas bandomąsias paskyras į „MetaMask“. Šių paskyrų nenaudokite tikroms lėšoms.
+
+Demonstracijai naudojamos paskyros:
 
 | Hardhat paskyra | Vaidmuo |
 | --- | --- |
@@ -100,33 +113,60 @@ Sutartis sukompiliuojama ir įdiegiama nurodant prekę „Mechaninė klaviatūra
 | 2 | Kurjeris |
 | 3 | Pašalinė paskyra testams |
 
-Faile `deployment.json` išsaugomas sutarties adresas, tinklo identifikatorius ir ABI (sutarties sąsajos aprašas). Failas neįtraukiamas į Git.
+Pirkėjo ir kurjerio vaidmenys priskiriami vykdant užsakymą.
 
-Norint pradėti nuo pradinės būsenos, reikia dar kartą vykdyti `npm run deploy`. Iš naujo paleidus Hardhat tinklą, ankstesnė jo būsena neišsaugoma.
+**4. Vartotojo sąsajos paleidimas**
 
-Trečiame terminale, projekto šakniniame aplanke, paleidžiama sąsaja:
+Kitame terminale:
 
 ```bash
 npm run dev
 ```
 
-Ji pasiekiama adresu `http://127.0.0.1:5173`. „MetaMask“ turi būti prijungta prie vietinio tinklo, kurio chain ID yra `31337`. `frontend/public/deployment.json` sugeneruojamas kartu su šakniniame aplanke esančiu failu. Po naujo diegimo reikia perkrauti puslapį.
+Sąsaja pasiekiama adresu `http://127.0.0.1:5173`. Naujam pirkimo scenarijui pradėti pakanka dar kartą įdiegti sutartį (`npm run deploy`) ir perkrauti puslapį. Perkrovus „Hardhat“ mazgą, sutartį taip pat reikia įdiegti iš naujo.
 
-## Naudotojo sąsaja
+Iš naujo paleidus „Hardhat“ mazgą, „MetaMask“ gali naudoti pasenusį paskyros `nonce`. Gavus klaidą „Nonce too high“, reikia vietiniame tinkle išvalyti atitinkamos bandomosios paskyros transakcijų istoriją („Delete activity and nonce data“).
 
-Darbalaukio ekrane užsakymo informacija ir galimi veiksmai rodomi greta, o telefone – vienas po kitu. Eigos juosta remiasi sutarties būsena; atšauktas užsakymas rodomas atskirai. Sutrumpintus piniginės ir sutarties adresus galima išskleisti, kad būtų matomas visas adresas. Transakcijos būsena rodoma tik vykstant veiksmui arba po jo.
+## Vartotojo sąsaja
+
+| Sąsajos veiksmas | Sutarties funkcija |
+| --- | --- |
+| Pirkti už rodomą kainą | `purchase()` |
+| Patvirtinti užsakymą (įvedus kurjerį) | `confirmOrder()` |
+| Patvirtinti pristatymą | `confirmDelivery()` |
+| Patvirtinti gavimą | `confirmReceipt()` |
+| Atšaukti užsakymą | `cancelOrder()` |
+| Atsiimti rodomą ETH sumą | `withdraw()` |
+
+Mygtukas „Atnaujinti duomenis“ nuskaito sutarties duomenis ir balansus, nesiųsdamas transakcijos.
+
+### Ekrano nuotraukos
+
+Prieš pirkimą
+
+![Prekė ir galimas pirkimas](docs/screenshots/available.png)
+
+Užsakymo patvirtinimas ir kurjerio paskyrimas
+
+![Apmokėtas užsakymas ir kurjerio įvedimas](docs/screenshots/purchased.png)
+
+Užbaigtas užsakymas
+
+![Užbaigtas užsakymas ir pardavėjo kreditas](docs/screenshots/completed.png)
 
 ## Testavimas
 
-Veikiant vietiniam tinklui, antrame terminale vykdoma komanda:
+Veikiant vietiniam tinklui vykdoma komanda:
 
 ```bash
 npm test
 ```
 
-Kiekvienam testui įdiegiama atskira sutartis. Testai apima sėkmingą užsakymą ir grąžinimą, netinkamus mokėjimus bei adresus, dalyvių teises ir pakartotinių veiksmų atmetimą. **Rezultatas:** visi 16 automatinių testų įvykdyti sėkmingai.
+Kiekvienam testui įdiegiama atskira sutartis. Tikrinami sėkmingo pirkimo ir atšaukimo scenarijai, mokėjimo sumos, dalyvių teisės, įvesties duomenys, veiksmų eiliškumas ir pakartotiniai veiksmai.
 
-Iš naujo paleidus „Hardhat“ mazgą, „MetaMask“ gali naudoti pasenusį paskyros `nonce`. Gavus klaidą „Nonce too high“, reikia vietiniame tinkle išvalyti atitinkamos bandomosios paskyros transakcijų istoriją („Delete activity and nonce data“).
+**Rezultatas:** visi 16 automatinių testų įvykdyti sėkmingai.
+
+Rankiniu būdu patikrintos sąsajos būsenos prieš pirkimą, po pirkimo ir užbaigus užsakymą; jos užfiksuotos ekrano nuotraukose.
 
 ## Transakcijų ir gas sąnaudų analizė
 
@@ -140,7 +180,7 @@ Eksperimentui pakartoti paleidžiamas vietinis tinklas (`npm run node`) ir kitam
 | `confirmOrder()`   | Kurjeris ir užsakymo būsena                                      | 31 031                     |
 | `withdraw()`       | Pardavėjo kreditas, sutarties ir pardavėjo balansai              | 30 325                     |
 
-Pirkimas sunaudojo daugiausia gas, nes į sutarties saugyklą įrašomi keli nauji užsakymo duomenys. Užsakymo patvirtinimo metu keičiama mažiau duomenų. Atsiimant lėšas išvalomas pardavėjo kreditas, už kurio išvalymą gali būti taikomas dalinis gas grąžinimas, ir pervedamas ETH.
+Pirkimas sunaudojo daugiausia gas, nes į sutarties saugyklą įrašomi nauji užsakymo duomenys. Patvirtinant užsakymą keičiama mažiau duomenų. Atsiimant lėšas kreditas nustatomas į nulį ir pervedamas ETH. Kredito nunulinimas gali sumažinti galutines gas sąnaudas.
 
 Pirkimo transakcijos mokestis apskaičiuojamas pagal formulę `gasUsed × effectiveGasPrice`, kai vieno gas vieneto kaina yra 441 153 602 wei:
 
@@ -157,4 +197,4 @@ Sutartis skirta vienai prekei ir vienam užsakymui. Ji negali savarankiškai pat
 ## DI naudojimas
 
 - „ChatGPT“ naudotas įgyvendinimo planui rengti ir kodui peržiūrėti.
-- „Codex“ naudotas testams ir dokumentacijai rengti bei tobulinti.
+- „Codex“ naudotas testams, UI kodui ir dokumentacijai rengti bei tobulinti.
