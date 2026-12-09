@@ -128,6 +128,28 @@ Kiekvienam testui įdiegiama atskira sutartis. Testai apima sėkmingą užsakym�
 
 Iš naujo paleidus „Hardhat“ mazgą, „MetaMask“ gali naudoti pasenusį paskyros `nonce`. Gavus klaidą „Nonce too high“, reikia vietiniame tinkle išvalyti atitinkamos bandomosios paskyros transakcijų istoriją („Delete activity and nonce data“).
 
+## Transakcijų ir gas sąnaudų analizė
+
+Eksperimentas atliktas naudojant v0.2 versiją vietiniame „Hardhat“ tinkle (ID 31337). Įdiegta nauja sutartis ir atliktas visas sėkmingo pirkimo scenarijus, kai prekės kaina yra 1 ETH.
+
+Eksperimentui pakartoti paleidžiamas vietinis tinklas (`npm run node`) ir kitame terminale vykdoma komanda `npm run gas-analysis`.
+
+| Sutarties funkcija | Keičiami duomenys                                                | Sunaudotas gas (`gasUsed`) |
+| ------------------ | ---------------------------------------------------------------- | -------------------------- |
+| `purchase()`       | Pirkėjas, rezervuota suma, užsakymo būsena ir sutarties balansas | 89 679                     |
+| `confirmOrder()`   | Kurjeris ir užsakymo būsena                                      | 31 031                     |
+| `withdraw()`       | Pardavėjo kreditas, sutarties ir pardavėjo balansai              | 30 325                     |
+
+Pirkimas sunaudojo daugiausia gas, nes į sutarties saugyklą įrašomi keli nauji užsakymo duomenys. Užsakymo patvirtinimo metu keičiama mažiau duomenų. Atsiimant lėšas išvalomas pardavėjo kreditas, už kurio išvalymą gali būti taikomas dalinis gas grąžinimas, ir pervedamas ETH.
+
+Pirkimo transakcijos mokestis apskaičiuojamas pagal formulę `gasUsed × effectiveGasPrice`, kai vieno gas vieneto kaina yra 441 153 602 wei:
+
+`89 679 × 441 153 602 = 39 562 213 873 758 wei ≈ 0,00003956 ETH`
+
+Šis mokestis mokamas papildomai prie 1 ETH prekės kainos.
+
+Naudojant `eth_call` ir funkciją `price()` nuskaityta prekės kaina – 1 ETH. Skirtingai nuo `purchase()`, šis kvietimas nekeičia blokų grandinės būsenos ir nesukuria transakcijos, todėl vartotojas nemoka transakcijos mokesčio, nors mazgas vykdo skaičiavimus.
+
 ## Apribojimai
 
 Sutartis skirta vienai prekei ir vienam užsakymui. Ji negali savarankiškai patikrinti fizinio pristatymo ar prekės kokybės. Ginčų sprendimas ir terminai nenumatyti. Jei po pardavėjo patvirtinimo kurjeris arba pirkėjas neatlieka savo veiksmo, lėšos gali likti užrakintos neribotam laikui.
