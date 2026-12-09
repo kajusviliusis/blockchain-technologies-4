@@ -123,7 +123,7 @@ Kitame terminale:
 npm run dev
 ```
 
-Sąsaja pasiekiama adresu `http://127.0.0.1:5173`. Naujam pirkimo scenarijui pradėti pakanka dar kartą įdiegti sutartį (`npm run deploy`) ir perkrauti puslapį. Perkrovus „Hardhat“ mazgą, sutartį taip pat reikia įdiegti iš naujo.
+Sąsaja pasiekiama adresu `http://127.0.0.1:5173`. Naujam pirkimo scenarijui pradėti pakanka dar kartą įdiegti sutartį (`npm run deploy`) ir spustelėti „Atnaujinti duomenis“. Perkrovus „Hardhat“ mazgą, sutartį taip pat reikia įdiegti iš naujo.
 
 Iš naujo paleidus „Hardhat“ mazgą, „MetaMask“ gali naudoti pasenusį paskyros `nonce`. Gavus klaidą „Nonce too high“, reikia vietiniame tinkle išvalyti atitinkamos bandomosios paskyros transakcijų istoriją („Delete activity and nonce data“).
 
@@ -138,7 +138,7 @@ Iš naujo paleidus „Hardhat“ mazgą, „MetaMask“ gali naudoti pasenusį p
 | Atšaukti užsakymą | `cancelOrder()` |
 | Atsiimti rodomą ETH sumą | `withdraw()` |
 
-Mygtukas „Atnaujinti duomenis“ nuskaito sutarties duomenis ir balansus, nesiųsdamas transakcijos.
+Mygtukas „Atnaujinti duomenis“ iš naujo įkelia diegimo konfigūraciją ir nuskaito sutarties duomenis bei balansus, nesiųsdamas transakcijos.
 
 ### Ekrano nuotraukos
 
@@ -164,7 +164,7 @@ npm test
 
 Kiekvienam testui įdiegiama atskira sutartis. Tikrinami sėkmingo pirkimo ir atšaukimo scenarijai, mokėjimo sumos, dalyvių teisės, įvesties duomenys, veiksmų eiliškumas ir pakartotiniai veiksmai.
 
-**Rezultatas:** visi 16 automatinių testų įvykdyti sėkmingai.
+**Rezultatas:** visi 22 automatiniai testai įvykdyti sėkmingai.
 
 Rankiniu būdu patikrintos sąsajos būsenos prieš pirkimą, po pirkimo ir užbaigus užsakymą; jos užfiksuotos ekrano nuotraukose.
 
@@ -198,3 +198,29 @@ Sutartis skirta vienai prekei ir vienam užsakymui. Ji negali savarankiškai pat
 
 - „ChatGPT“ naudotas įgyvendinimo planui rengti ir kodui peržiūrėti.
 - „Codex“ naudotas testams, UI kodui ir dokumentacijai rengti bei tobulinti.
+
+## v0.3 – DI patobulinimai
+
+Pasitelkus „Codex“ (GPT-6), atlikta v0.2 kodo peržiūra dviem kryptimis: išmaniosios sutarties saugumo bei testų aprėpties ir vartotojo sąsajos patikimumo. DI buvo prašoma nustatyti trūkumus, pasiūlyti patobulinimus ir juos patikrinti.
+
+### Įgyvendinti patobulinimai
+
+- Pridėti nepavykusio ETH pervedimo ir reentrancy apsaugos testai, naudojant pagalbinę `WithdrawalReceiver.sol` sutartį.
+- Pridėti keturi konstruktoriaus parametrų ir neleistinų veiksmų testai.
+- Naujos sutarties duomenys nuskaitomi neperkraunant puslapio.
+- Pašalinti vartotojo sąsajoje nenaudojami klaidų vertimai.
+
+DI pasiūlyta įvykių istorija neįgyvendinta, nes sutartis skirta vienam užsakymui, kurio eiga jau vaizduojama sąsajoje.
+
+### Versijų palyginimas
+
+| Rodiklis                             | v0.2                | v0.3                |
+| ------------------------------------ | ------------------- | ------------------- |
+| Sėkmingi automatiniai testai         | 16/16               | 22/22               |
+| Reentrancy apsaugos testas           | Nėra                | Yra                 |
+| Nepavykusio ETH pervedimo testas     | Nėra                | Yra                 |
+| Naujos sutarties duomenų nuskaitymas | Perkraunant puslapį | Atnaujinimo mygtuku |
+
+Abi versijos testuotos vienodomis sąlygomis vietiniame „Hardhat“ tinkle. Kiekvienam testui įdiegiama atskira sutartis. Testai pakartojami vykdant `npm test`.
+
+**Išvada:** padidinta testų aprėptis, patikrintos esamos sutarties saugumo savybės ir supaprastintas duomenų atnaujinimas. Sutarties verslo logika ir sąsajos dizainas nepakeisti.
