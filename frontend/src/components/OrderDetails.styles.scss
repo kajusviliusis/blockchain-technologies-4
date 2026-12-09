@@ -23,12 +23,13 @@
     padding: 0.35rem 0.7rem;
     border-radius: 999px;
     background: v.$accent-soft;
-    color: #155c51;
+    color: v.$accent;
     font-size: 0.8rem;
     font-weight: 700;
   }
   .status-badge--cancelled { background: #fff0ee; color: v.$danger; }
-  .role-badge { background: #f0f3f2; color: v.$ink; }
+  .status-badge--completed { background: v.$success-soft; color: v.$success-text; }
+  .role-badge { background: v.$accent-soft; color: v.$ink; }
   .detail-group {
     padding-top: 1.3rem;
     border-top: 1px solid v.$border;

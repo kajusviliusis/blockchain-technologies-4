@@ -26,7 +26,7 @@ body { margin: 0; background: v.$background; }
     border: 1px solid v.$border;
     border-radius: v.$radius;
     background: v.$surface;
-    box-shadow: 0 8px 26px rgb(22 53 44 / 4%);
+    box-shadow: 0 8px 26px rgb(30 41 59 / 4%);
   }
 
   button {
@@ -39,13 +39,13 @@ body { margin: 0; background: v.$background; }
     font: inherit;
     font-weight: 700;
     cursor: pointer;
-    &:hover:not(:disabled) { background: #0e574b; }
-    &:focus-visible { outline: 3px solid #d38b22; outline-offset: 3px; }
+    &:hover:not(:disabled) { background: v.$accent-hover; }
+    &:focus-visible { outline: 3px solid v.$accent; outline-offset: 3px; }
     &:disabled { opacity: 0.55; cursor: not-allowed; }
   }
 
   .button-secondary {
-    border-color: v.$border;
+    border-color: v.$accent-border;
     background: v.$surface;
     color: v.$ink;
     &:hover:not(:disabled) { background: v.$background; }
@@ -77,7 +77,7 @@ body { margin: 0; background: v.$background; }
     background: v.$surface;
     font-weight: 650;
   }
-  .transaction-message--success { border-color: #b6d8ca; background: v.$accent-soft; }
+  .transaction-message--success { border-color: #b6d8ca; background: v.$success-soft; color: v.$success-text; }
   .transaction-message--error { border-color: #e8c9c5; background: #fff7f6; color: #7d2723; }
 
   .visually-hidden {

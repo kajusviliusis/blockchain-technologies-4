@@ -8,13 +8,13 @@
     width: fit-content;
     padding: 0.35rem 0.7rem;
     border-radius: 999px;
-    background: v.$accent-soft;
-    color: #155c51;
+    background: v.$success-soft;
+    color: v.$success-text;
     font-size: 0.8rem;
     font-weight: 700;
     text-align: center;
   }
-  .connection-status--loading { background: #f0f3f2; color: v.$ink; }
+  .connection-status--loading { background: v.$accent-soft; color: v.$ink; }
   .connection-status--attention { background: #fff0ee; color: v.$danger; }
   .wallet-facts {
     display: grid;
@@ -32,7 +32,7 @@
       font-size: 0.88rem;
       font-weight: 650;
       cursor: pointer;
-      &:focus-visible { outline: 3px solid #d38b22; outline-offset: 3px; }
+      &:focus-visible { outline: 3px solid v.$accent; outline-offset: 3px; }
     }
     code { margin-top: 0.35rem; font-weight: 400; }
   }

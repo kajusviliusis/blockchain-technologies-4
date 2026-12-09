@@ -44,7 +44,7 @@ export default function OrderDetails({ account, snapshot }: OrderDetailsProps) {
       <div className="order-state">
         <div>
           <span className="fact-label">Užsakymo būsena</span>
-          <strong className={snapshot.status === OrderStatus.Cancelled ? "status-badge status-badge--cancelled" : "status-badge"}>
+          <strong className={snapshot.status === OrderStatus.Cancelled ? "status-badge status-badge--cancelled" : snapshot.status === OrderStatus.Completed ? "status-badge status-badge--completed" : "status-badge"}>
             {ORDER_STATUS_LABELS[snapshot.status]}
           </strong>
         </div>
