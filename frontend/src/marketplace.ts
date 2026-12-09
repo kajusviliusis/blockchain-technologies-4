@@ -1,4 +1,4 @@
-import { Contract, getAddress, isAddress } from "ethers";
+import { Contract, formatEther, getAddress, isAddress } from "ethers";
 import type { BrowserProvider, ContractTransactionResponse, Signer } from "ethers";
 
 export const LOCAL_CHAIN_ID = 31337;
@@ -18,6 +18,19 @@ export enum OrderStatus {
   Delivered,
   Completed,
   Cancelled,
+}
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  [OrderStatus.Available]: "Galima įsigyti",
+  [OrderStatus.Purchased]: "Apmokėtas",
+  [OrderStatus.Confirmed]: "Patvirtintas",
+  [OrderStatus.Delivered]: "Pristatytas",
+  [OrderStatus.Completed]: "Užbaigtas",
+  [OrderStatus.Cancelled]: "Atšauktas",
+};
+
+export function formatEth(value: bigint): string {
+  return formatEther(value).replace(".", ",");
 }
 
 // bigint islaiko tikslias wei sumas be slankiojo kablelio paklaidu
@@ -49,7 +62,7 @@ function parseDeployment(value: unknown): DeploymentConfig {
     !Array.isArray(value.abi) ||
     value.abi.length === 0
   ) {
-    throw new Error("Invalid deployment configuration. Run npm run deploy again.");
+    throw new Error("Netinkami diegimo duomenys. Dar kartą vykdykite npm run deploy.");
   }
 
   // graziname adresa checksum formatu
@@ -60,7 +73,7 @@ function parseDeployment(value: unknown): DeploymentConfig {
 export async function loadDeployment(): Promise<DeploymentConfig> {
   const response = await fetch("/deployment.json", { cache: "no-store" });
   if (!response.ok) {
-    throw new Error("Deployment configuration is missing. Run npm run deploy.");
+    throw new Error("Nerasti diegimo duomenys. Vykdykite npm run deploy.");
   }
 
   const data: unknown = await response.json();
@@ -91,7 +104,7 @@ export async function readMarketplace(config: DeploymentConfig, provider: Browse
     typeof credit !== "bigint" ||
     typeof balance !== "bigint"
   ) {
-    throw new Error("Could not read marketplace data.");
+    throw new Error("Nepavyko nuskaityti prekyvietės duomenų.");
   }
 
   const [buyer, courier, status, escrowedAmount]: Array<unknown> = order;
@@ -100,7 +113,7 @@ export async function readMarketplace(config: DeploymentConfig, provider: Browse
     typeof status !== "bigint" || status < 0n || status > BigInt(OrderStatus.Cancelled) ||
     typeof escrowedAmount !== "bigint"
   ) {
-    throw new Error("Invalid order data.");
+    throw new Error("Netinkami užsakymo duomenys.");
   }
 
   return {
@@ -130,7 +143,7 @@ export async function sendMarketplaceTransaction(
       // value perduoda tikslia bigint kaina wei vienetais
       return contract.getFunction("purchase").send({ value: price });
     case "confirmOrder":
-      if (!courier) throw new Error("Enter a courier address.");
+      if (!courier) throw new Error("Įveskite kurjerio adresą.");
       return contract.getFunction("confirmOrder").send(courier);
     case "confirmDelivery":
       return contract.getFunction("confirmDelivery").send();

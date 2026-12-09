@@ -4,6 +4,7 @@ import type { Eip1193Provider } from "ethers";
 import { loadDeployment, LOCAL_CHAIN_ID, readMarketplace, sendMarketplaceTransaction } from "./marketplace";
 import type { DeploymentConfig, MarketplaceAction, MarketplaceSnapshot } from "./marketplace";
 import WalletInfo from "./components/WalletInfo";
+import type { ConnectionStatus } from "./components/WalletInfo";
 import OrderDetails from "./components/OrderDetails";
 import OrderActions from "./components/OrderActions";
 import "./App.styles.scss";
@@ -43,15 +44,48 @@ interface TransactionState {
   message: string;
 }
 
+const revertMessages: Record<string, string> = {
+  "Product name is required": "Būtinas prekės pavadinimas.",
+  "Price must be positive": "Kaina turi būti didesnė už nulį.",
+  "Only seller": "Šį veiksmą gali atlikti tik pardavėjas.",
+  "Only buyer": "Šį veiksmą gali atlikti tik pirkėjas.",
+  "Only courier": "Šį veiksmą gali atlikti tik kurjeris.",
+  "Invalid order status": "Šis veiksmas neleidžiamas dabartinėje užsakymo būsenoje.",
+  "Seller cannot purchase": "Pardavėjas negali pirkti savo prekės.",
+  "Incorrect payment amount": "Mokėjimo suma turi tiksliai atitikti prekės kainą.",
+  "Courier cannot be zero address": "Kurjerio adresas negali būti nulinis.",
+  "Courier must be distinct": "Kurjerio adresas turi skirtis nuo pardavėjo ir pirkėjo adresų.",
+  "No funds to withdraw": "Nėra lėšų, kurias galima atsiimti.",
+  "Transfer failed": "Nepavyko pervesti lėšų.",
+};
+
+const userErrorMessages = new Set([
+  "Netinkami diegimo duomenys. Dar kartą vykdykite npm run deploy.",
+  "Nerasti diegimo duomenys. Vykdykite npm run deploy.",
+  "„MetaMask“ grąžino netinkamą paskyrų sąrašą.",
+  "„MetaMask“ grąžino netinkamą paskyros adresą.",
+  "Pasirinkite vietinį „Hardhat“ tinklą (grandinės ID 31337).",
+  "Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir perkraukite puslapį.",
+  "Nepavyko nuskaityti prekyvietės duomenų.",
+  "Netinkami užsakymo duomenys.",
+  "Pasikeitė aktyvi paskyra. Atnaujinkite duomenis ir bandykite dar kartą.",
+  "Įveskite kurjerio adresą.",
+  "Transakcija nebuvo sėkmingai patvirtinta.",
+]);
+
 function transactionError(error: unknown): string {
   if (typeof error === "object" && error !== null && "code" in error) {
-    if (error.code === 4001 || error.code === "ACTION_REJECTED") return "Transaction rejected in MetaMask.";
+    if (error.code === 4001 || error.code === "ACTION_REJECTED") return "Transakcija atmesta piniginėje „MetaMask“.";
     if (error.code === "CALL_EXCEPTION") {
       const reason = "reason" in error && typeof error.reason === "string" ? error.reason : null;
-      return reason ? `Contract rejected transaction: ${reason}` : "Contract rejected transaction.";
+      if (reason && revertMessages[reason]) return revertMessages[reason];
+      console.error("Unknown contract revert", error);
+      return "Sutartis atmetė transakciją.";
     }
   }
-  return error instanceof Error ? error.message : "Transaction failed. Check MetaMask and the local node.";
+  if (error instanceof Error && userErrorMessages.has(error.message)) return error.message;
+  console.error("Marketplace transaction failed", error);
+  return "Transakcija nepavyko. Patikrinkite piniginę ir vietinį tinklą.";
 }
 
 const INITIAL_CONNECTION_STATE: ConnectionState = {
@@ -86,9 +120,10 @@ export default function App() {
         if (active) setDeployment({ status: "ready", config });
       } catch (error) {
         if (active) {
+          if (!(error instanceof Error && userErrorMessages.has(error.message))) console.error("Deployment loading failed", error);
           setDeployment({
             status: "error",
-            message: error instanceof Error ? error.message : "Could not load deployment configuration.",
+            message: error instanceof Error && userErrorMessages.has(error.message) ? error.message : "Nepavyko įkelti diegimo duomenų.",
           });
         }
       }
@@ -108,7 +143,7 @@ export default function App() {
 
     const ethereum = window.ethereum;
     if (!ethereum?.isMetaMask) {
-      setConnection({ ...INITIAL_CONNECTION_STATE, walletError: "Install MetaMask to connect a wallet.", isLoading: false });
+      setConnection({ ...INITIAL_CONNECTION_STATE, walletError: "Įdiekite „MetaMask“, kad galėtumėte prijungti piniginę.", isLoading: false });
       return;
     }
 
@@ -122,13 +157,13 @@ export default function App() {
       const accounts: unknown = await ethereum.request({ method: requestAccess ? "eth_requestAccounts" : "eth_accounts" });
       // patikriname gautu paskyru duomenis
       if (!Array.isArray(accounts)) {
-        throw new Error("MetaMask returned invalid accounts.");
+        throw new Error("„MetaMask“ grąžino netinkamą paskyrų sąrašą.");
       }
       if (accounts.length > 0) {
         const selectedAccount: unknown = accounts[0];
         // isAddress tikrina adresa o getAddress suteikia jam checksum formata
         if (typeof selectedAccount !== "string" || !isAddress(selectedAccount)) {
-          throw new Error("MetaMask returned an invalid account.");
+          throw new Error("„MetaMask“ grąžino netinkamą paskyros adresą.");
         }
         account = getAddress(selectedAccount);
       }
@@ -138,12 +173,12 @@ export default function App() {
       try {
         chainId = Number((await provider.getNetwork()).chainId);
         if (chainId !== LOCAL_CHAIN_ID) {
-          throw new Error("Switch MetaMask to the local Hardhat network (chain ID 31337).");
+          throw new Error("Pasirinkite vietinį „Hardhat“ tinklą (grandinės ID 31337).");
         }
         if (deployment.status === "ready") {
           readingContract = true;
           if (await provider.getCode(deployment.config.address) === "0x") {
-            throw new Error("No contract found at the deployment address. Redeploy and reload.");
+            throw new Error("Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir perkraukite puslapį.");
           }
           if (account) {
             snapshot = await readMarketplace(deployment.config, provider, account);
@@ -161,7 +196,10 @@ export default function App() {
     } catch (error) {
       if (currentRequest === requestId.current) {
         const isRejected = typeof error === "object" && error !== null && "code" in error && (error.code === 4001 || error.code === "ACTION_REJECTED");
-        const message = isRejected ? "Wallet connection was rejected." : error instanceof Error ? error.message : "Could not connect to MetaMask.";
+        const fallback = readingContract ? "Nepavyko nuskaityti sutarties duomenų." : "Nepavyko prijungti „MetaMask“.";
+        if (!isRejected && !(error instanceof Error && userErrorMessages.has(error.message))) console.error("Wallet refresh failed", error);
+        const message = isRejected ? "Piniginės prijungimas atmestas."
+          : error instanceof Error && userErrorMessages.has(error.message) ? error.message : fallback;
         setConnection({
           ...INITIAL_CONNECTION_STATE,
           account,
@@ -185,43 +223,43 @@ export default function App() {
     const currentTransaction = ++transactionId.current;
     transactionPending.current = true;
     // faze atskiria pinigines patvirtinima nuo bloko patvirtinimo
-    setTransaction({ phase: "approval", message: "Waiting for MetaMask confirmation..." });
+    setTransaction({ phase: "approval", message: "Patvirtinkite transakciją piniginėje „MetaMask“." });
 
     try {
       const accounts: unknown = await ethereum.request({ method: "eth_accounts" });
       if (!Array.isArray(accounts) || typeof accounts[0] !== "string" ||
           !isAddress(accounts[0]) || getAddress(accounts[0]) !== account) {
-        throw new Error("Active MetaMask account changed. Refresh and try again.");
+        throw new Error("Pasikeitė aktyvi paskyra. Atnaujinkite duomenis ir bandykite dar kartą.");
       }
 
       const provider = new BrowserProvider(ethereum);
       try {
         if (Number((await provider.getNetwork()).chainId) !== LOCAL_CHAIN_ID) {
-          throw new Error("Switch MetaMask to the local Hardhat network (chain ID 31337).");
+          throw new Error("Pasirinkite vietinį „Hardhat“ tinklą (grandinės ID 31337).");
         }
         if (await provider.getCode(deployment.config.address) === "0x") {
-          throw new Error("No contract found at the deployment address. Redeploy and reload.");
+          throw new Error("Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir perkraukite puslapį.");
         }
 
         // signer leidzia siusti transakcijas pasirinktos paskyros vardu
         const signer = await provider.getSigner(account);
         if (currentTransaction !== transactionId.current) {
-          throw new Error("Active MetaMask account changed. Refresh and try again.");
+          throw new Error("Pasikeitė aktyvi paskyra. Atnaujinkite duomenis ir bandykite dar kartą.");
         }
         const tx = await sendMarketplaceTransaction(deployment.config, signer, action, snapshot.price, courier);
 
         if (currentTransaction === transactionId.current) {
-          setTransaction({ phase: "pending", message: "Pending transaction confirmation..." });
+          setTransaction({ phase: "pending", message: "Laukiama transakcijos patvirtinimo tinkle." });
         }
         // tx.wait laukia bloko patvirtinimo pries rodant sekme
         const receipt = await tx.wait();
-        if (!receipt || receipt.status !== 1) throw new Error("Transaction was not confirmed successfully.");
+        if (!receipt || receipt.status !== 1) throw new Error("Transakcija nebuvo sėkmingai patvirtinta.");
       } finally {
         provider.destroy();
       }
 
       if (currentTransaction === transactionId.current) {
-        setTransaction({ phase: "success", message: "Transaction confirmed." });
+        setTransaction({ phase: "success", message: "Transakcija patvirtinta." });
       }
       await refreshWallet(false);
     } catch (error) {
@@ -249,7 +287,7 @@ export default function App() {
       ++transactionId.current;
       // ankstesnes paskyros rezultatas dingsta o vykdoma operacija lieka uzrakinta
       setTransaction(transactionPending.current
-        ? { phase: "pending", message: "A previous wallet operation is still in progress..." }
+        ? { phase: "pending", message: "Ankstesnė transakcija vis dar vykdoma." }
         : null);
       void refreshWallet(false);
     };
@@ -267,47 +305,70 @@ export default function App() {
   }, [deployment, refreshWallet]);
 
   // prisijungimo statusa nustatome pagal jau turima busena
-  let connectionStatus = "Wallet disconnected";
-  if (connection.isLoading) connectionStatus = "Checking wallet";
-  else if (!window.ethereum?.isMetaMask) connectionStatus = "MetaMask unavailable";
-  else if (deployment.status === "error") connectionStatus = "Deployment unavailable";
-  else if (connection.walletError) connectionStatus = "Connection unavailable";
-  else if (connection.readError) connectionStatus = "Contract unavailable";
-  else if (connection.account) connectionStatus = "Connected";
+  let connectionStatus: ConnectionStatus = "disconnected";
+  if (connection.isLoading) connectionStatus = "loading";
+  else if (!window.ethereum?.isMetaMask) connectionStatus = "missing-wallet";
+  else if (deployment.status === "error") connectionStatus = "deployment-error";
+  else if (connection.walletError) connectionStatus = "wallet-error";
+  else if (connection.readError) connectionStatus = "contract-error";
+  else if (connection.account) connectionStatus = "connected";
 
   const isPending = transaction?.phase === "approval" || transaction?.phase === "pending";
 
+  let emptyMessage = "Prijunkite piniginę, kad matytumėte prekę ir galimus veiksmus.";
+  if (deployment.status === "loading" || connection.isLoading) {
+    emptyMessage = "Kraunami prekyvietės duomenys…";
+  } else if (deployment.status === "error") {
+    emptyMessage = deployment.message;
+  } else if (!window.ethereum?.isMetaMask) {
+    emptyMessage = "Norėdami naudotis prekyviete, įdiekite „MetaMask“.";
+  } else if (connection.walletError) {
+    emptyMessage = connection.walletError;
+  } else if (connection.readError) {
+    emptyMessage = connection.readError;
+  }
+
+  const transactionFeedback = transaction && (
+    <p className={`transaction-message transaction-message--${transaction.phase}`} role={transaction.phase === "error" ? "alert" : "status"}>
+      {transaction.message}
+    </p>
+  );
+
   return (
     <main className="marketplace-app">
-      <h1>Decentralized Marketplace</h1>
-      <WalletInfo
-        status={connectionStatus}
-        account={connection.account}
-        chainId={connection.chainId}
-        contractAddress={deployment.status === "ready" ? deployment.config.address : null}
-        canConnect={!connection.isLoading && !isPending && deployment.status !== "loading" && Boolean(window.ethereum?.isMetaMask)}
-        onConnect={() => void refreshWallet(true)}
-      />
-      {deployment.status === "error" && <p role="alert">{deployment.message}</p>}
-      {connection.walletError && <p role="alert">{connection.walletError}</p>}
-      {connection.readError && <p role="alert">{connection.readError}</p>}
-      {connection.account && !connection.walletError && deployment.status === "ready" && (
-        <>
-          <button type="button" onClick={() => void refreshWallet(false)} disabled={connection.isLoading || isPending}>
-            Refresh
-          </button>
-          {connection.snapshot && <OrderDetails account={connection.account} snapshot={connection.snapshot} />}
-          {connection.snapshot && (
-            <OrderActions
-              account={connection.account}
-              snapshot={connection.snapshot}
-              isPending={isPending}
-              onAction={(action, courier) => { void executeTransaction(action, courier); }}
-            />
-          )}
-          {transaction && <p role={transaction.phase === "error" ? "alert" : "status"}>{transaction.message}</p>}
-        </>
-      )}
+      <div className="app-shell">
+        <header className="app-header"><h1>Prekyvietė</h1></header>
+
+        <WalletInfo
+          status={connectionStatus}
+          account={connection.account}
+          chainId={connection.chainId}
+          contractAddress={deployment.status === "ready" ? deployment.config.address : null}
+          canConnect={!connection.isLoading && !isPending && deployment.status !== "loading" && Boolean(window.ethereum?.isMetaMask)}
+          onConnect={() => void refreshWallet(true)}
+          onRefresh={() => void refreshWallet(false)}
+        />
+
+        {connection.account && connection.snapshot && !connection.walletError && deployment.status === "ready" ? (
+          <div className="marketplace-layout">
+            <OrderDetails account={connection.account} snapshot={connection.snapshot} />
+            <div className="action-column">
+              <OrderActions
+                account={connection.account}
+                snapshot={connection.snapshot}
+                isPending={isPending}
+                onAction={(action, courier) => { void executeTransaction(action, courier); }}
+              />
+              {transactionFeedback}
+            </div>
+          </div>
+        ) : (
+          <section className="state-card" aria-label="Prekyvietės būsena" aria-live="polite">
+            <p>{emptyMessage}</p>
+            {transactionFeedback}
+          </section>
+        )}
+      </div>
     </main>
   );
 }

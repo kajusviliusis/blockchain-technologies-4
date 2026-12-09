@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { ethers } from "ethers";
 
 const rpcUrl = "http://127.0.0.1:8545";
-const productName = "Mechanical Keyboard";
+const productName = "Mechaninė klaviatūra";
 const price = ethers.parseEther("1");
 
 async function main() {

@@ -1,0 +1,88 @@
+@use "../styles/variables" as v;
+
+.order-details {
+  .product-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid v.$border;
+    h2 { margin-bottom: 0; font-size: clamp(1.65rem, 3vw, 2.15rem); }
+  }
+  .product-price {
+    flex-shrink: 0;
+    text-align: right;
+    span { display: block; color: v.$muted; font-size: 0.8rem; }
+    strong { display: block; color: v.$accent; font-size: clamp(1.5rem, 2.5vw, 2rem); white-space: nowrap; }
+  }
+  .order-state { display: flex; justify-content: space-between; gap: 1rem; padding: 1.4rem 0; }
+  .status-badge, .role-badge {
+    display: inline-flex;
+    width: fit-content;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: v.$accent-soft;
+    color: #155c51;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .status-badge--cancelled { background: #fff0ee; color: v.$danger; }
+  .role-badge { background: #f0f3f2; color: v.$ink; }
+  .detail-group {
+    padding-top: 1.3rem;
+    border-top: 1px solid v.$border;
+    + .detail-group { margin-top: 1.4rem; }
+    h3 { margin-bottom: 1rem; }
+  }
+  .order-progress {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    li { min-width: 0; color: v.$muted; font-size: 0.75rem; font-weight: 650; overflow-wrap: anywhere; }
+    .current, .complete { color: v.$accent; }
+    .progress-marker {
+      display: grid;
+      place-items: center;
+      width: 1.8rem;
+      height: 1.8rem;
+      margin-bottom: 0.45rem;
+      border: 1px solid v.$border;
+      border-radius: 50%;
+      background: v.$surface;
+      color: v.$muted;
+      font-size: 0.75rem;
+    }
+    .complete .progress-marker { border-color: v.$accent; background: v.$accent; color: #fff; }
+    .current .progress-marker { border: 2px solid v.$accent; background: v.$accent-soft; color: v.$accent; }
+  }
+  .cancelled-note { margin: 1rem 0 0; color: v.$danger; font-size: 0.85rem; font-weight: 650; }
+  .financial-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: 0;
+    div { min-width: 0; padding: 0.9rem; border-radius: 0.65rem; background: v.$background; }
+    dt { color: v.$muted; font-size: 0.72rem; }
+    dd { margin: 0.35rem 0 0; font-size: 1rem; font-weight: 750; overflow-wrap: anywhere; }
+  }
+  .participant-list {
+    display: grid;
+    gap: 0.8rem;
+    margin: 0;
+    div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.5rem; }
+    dt { color: v.$muted; font-size: 0.8rem; font-weight: 650; }
+    dd { min-width: 0; margin: 0; font-size: 0.8rem; overflow-wrap: anywhere; }
+  }
+}
+
+@media (max-width: 38rem) {
+  .order-details {
+    .product-heading, .order-state { flex-wrap: wrap; }
+    .product-price { text-align: left; }
+    .financial-summary { grid-template-columns: 1fr; }
+  }
+}

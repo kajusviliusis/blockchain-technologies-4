@@ -1,0 +1,36 @@
+@use "../styles/variables" as v;
+
+.order-actions {
+  display: grid;
+  gap: 0.85rem;
+  h2 { margin-bottom: 0.5rem; }
+  button { width: 100%; }
+  .action-guidance { margin-bottom: 0; color: v.$muted; font-size: 0.9rem; }
+  .empty-actions {
+    margin: 0;
+    padding: 0.9rem;
+    border-radius: 0.6rem;
+    background: v.$background;
+    color: v.$ink;
+    font-size: 0.9rem;
+  }
+  .courier-form {
+    display: grid;
+    gap: 0.65rem;
+    label { font-weight: 700; }
+    .field-help { margin: -0.35rem 0 0; color: v.$muted; font-size: 0.8rem; }
+    input {
+      width: 100%;
+      min-height: 2.7rem;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid #899b96;
+      border-radius: 0.6rem;
+      background: v.$surface;
+      color: v.$ink;
+      font: inherit;
+      &:focus-visible { outline: 3px solid #d38b22; outline-offset: 2px; }
+      &[aria-invalid="true"] { border-color: v.$danger; }
+    }
+    [role="alert"] { margin: 0; color: #7d2723; font-size: 0.85rem; font-weight: 650; }
+  }
+}

@@ -71,6 +71,9 @@ Taikomas *Checks-Effects-Interactions* principas: pirmiausia patikrinama suma, t
 | Solidity / solc | 0.8.30 – sutarties programavimui ir kompiliavimui |
 | Hardhat | 3.21.2 – vietiniam Ethereum tinklui |
 | ethers.js | 6.15.0 – sąveikai su sutartimi |
+| React / React DOM | 18.3.1 – naudotojo sąsajai |
+| TypeScript | 5.9.3 – sąsajos tipams tikrinti |
+| Vite / Sass | 7.3.8 / 1.109.0 – sąsajai paleisti, kurti ir stiliams kompiliuoti |
 | JavaScript | ES moduliai (`.mjs`), `node:test` ir `node:assert/strict` |
 
 ## Projekto paleidimas
@@ -88,7 +91,7 @@ Antrame terminale:
 npm run deploy
 ```
 
-Sutartis sukompiliuojama ir įdiegiama nurodant prekę „Mechanical Keyboard“, kurios kaina – 1 ETH. RPC adresas – `http://127.0.0.1:8545`, grandinės identifikatorius (chain ID) – `31337`.
+Sutartis sukompiliuojama ir įdiegiama nurodant prekę „Mechaninė klaviatūra“, kurios kaina – 1 ETH. RPC adresas – `http://127.0.0.1:8545`, grandinės identifikatorius (chain ID) – `31337`.
 
 | Hardhat paskyra | Vaidmuo |
 | --- | --- |
@@ -100,6 +103,18 @@ Sutartis sukompiliuojama ir įdiegiama nurodant prekę „Mechanical Keyboard“
 Faile `deployment.json` išsaugomas sutarties adresas, tinklo identifikatorius ir ABI (sutarties sąsajos aprašas). Failas neįtraukiamas į Git.
 
 Norint pradėti nuo pradinės būsenos, reikia dar kartą vykdyti `npm run deploy`. Iš naujo paleidus Hardhat tinklą, ankstesnė jo būsena neišsaugoma.
+
+Trečiame terminale, projekto šakniniame aplanke, paleidžiama sąsaja:
+
+```bash
+npm run dev
+```
+
+Ji pasiekiama adresu `http://127.0.0.1:5173`. „MetaMask“ turi būti prijungta prie vietinio tinklo, kurio chain ID yra `31337`. `frontend/public/deployment.json` sugeneruojamas kartu su šakniniame aplanke esančiu failu. Po naujo diegimo reikia perkrauti puslapį.
+
+## Naudotojo sąsaja
+
+Darbalaukio ekrane užsakymo informacija ir galimi veiksmai rodomi greta, o telefone – vienas po kitu. Eigos juosta remiasi sutarties būsena; atšauktas užsakymas rodomas atskirai. Sutrumpintus piniginės ir sutarties adresus galima išskleisti, kad būtų matomas visas adresas. Transakcijos būsena rodoma tik vykstant veiksmui arba po jo.
 
 ## Testavimas
 

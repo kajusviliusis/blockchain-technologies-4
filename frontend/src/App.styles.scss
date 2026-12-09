@@ -1,110 +1,97 @@
+@use "./styles/variables" as v;
+
+body { margin: 0; background: v.$background; }
+
 .marketplace-app {
   box-sizing: border-box;
   min-height: 100vh;
-  display: grid;
-  align-content: center;
-  gap: 1.5rem;
-  place-items: center;
-  padding: 2rem;
-  background: #f5f7fa;
-  color: #1d2733;
-  font-family: system-ui, sans-serif;
-  text-align: center;
+  padding: clamp(1.25rem, 3vw, 3rem);
+  color: v.$ink;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
 
-  h1 {
-    margin: 0;
-    font-size: clamp(2rem, 5vw, 3rem);
-    line-height: 1.2;
-  }
+  * { box-sizing: border-box; }
+  h1, h2, h3, p { margin-top: 0; }
+  h1, h2, h3 { line-height: 1.2; letter-spacing: -0.025em; }
+  h2 { font-size: 1.35rem; }
+  h3 { font-size: 1rem; }
 
-  section {
-    box-sizing: border-box;
-    width: min(100%, 42rem);
-    padding: 1.5rem;
-    border: 1px solid #d5dbe2;
-    border-radius: 0.75rem;
-    background: #fff;
-    text-align: left;
-    overflow-wrap: anywhere;
+  .app-shell { width: min(100%, 74rem); margin: 0 auto; display: grid; gap: 1.5rem; }
+  .app-header h1 { margin-bottom: 0; font-size: clamp(2.2rem, 4vw, 3.25rem); }
+  .fact-label { display: block; margin-bottom: 0.3rem; color: v.$muted; font-size: 0.78rem; font-weight: 650; }
+
+  .wallet-info, .order-details, .order-actions, .state-card {
+    min-width: 0;
+    padding: clamp(1.25rem, 2.5vw, 1.8rem);
+    border: 1px solid v.$border;
+    border-radius: v.$radius;
+    background: v.$surface;
+    box-shadow: 0 8px 26px rgb(22 53 44 / 4%);
   }
 
   button {
-    padding: 0.75rem 1rem;
-    border: 0;
-    border-radius: 0.4rem;
-    background: #174a87;
+    min-height: 2.7rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid v.$accent;
+    border-radius: 0.6rem;
+    background: v.$accent;
     color: #fff;
     font: inherit;
+    font-weight: 700;
     cursor: pointer;
-
-    &:focus-visible {
-      outline: 3px solid #f59e0b;
-      outline-offset: 3px;
-    }
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+    &:hover:not(:disabled) { background: #0e574b; }
+    &:focus-visible { outline: 3px solid #d38b22; outline-offset: 3px; }
+    &:disabled { opacity: 0.55; cursor: not-allowed; }
   }
 
-  [role="alert"] {
-    color: #a32020;
+  .button-secondary {
+    border-color: v.$border;
+    background: v.$surface;
+    color: v.$ink;
+    &:hover:not(:disabled) { background: v.$background; }
   }
 
-  .order-details {
-    h2 {
-      margin-top: 0;
-    }
-
-    dl {
-      display: grid;
-      grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr);
-      gap: 0.75rem;
-      margin-bottom: 0;
-    }
-
-    dt {
-      font-weight: 600;
-    }
-
-    dd {
-      margin: 0;
-      overflow-wrap: anywhere;
-    }
+  .button-danger {
+    border-color: #e6c6c2;
+    background: #fff7f6;
+    color: v.$danger;
+    &:hover:not(:disabled) { background: #fce9e7; }
   }
 
-  .order-actions {
+  .marketplace-layout {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 0.85fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
 
-    h2 {
-      margin: 0;
-    }
+  .action-column { min-width: 0; display: grid; gap: 1rem; }
+  .state-card { min-height: 10rem; display: grid; align-content: center; }
+  .state-card p { margin: 0; color: v.$muted; }
 
-    .courier-form {
-      display: grid;
-      gap: 0.75rem;
-    }
+  .transaction-message {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    border: 1px solid v.$border;
+    border-radius: 0.65rem;
+    background: v.$surface;
+    font-weight: 650;
+  }
+  .transaction-message--success { border-color: #b6d8ca; background: v.$accent-soft; }
+  .transaction-message--error { border-color: #e8c9c5; background: #fff7f6; color: #7d2723; }
 
-    input {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 0.75rem;
-      border: 1px solid #8794a3;
-      border-radius: 0.4rem;
-      font: inherit;
-    }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 }
 
-@media (max-width: 36rem) {
-  .marketplace-app .order-details dl {
-    grid-template-columns: 1fr;
-    gap: 0.25rem;
-  }
-}
-
-body {
-  margin: 0;
+@media (max-width: 56rem) {
+  .marketplace-app .marketplace-layout { grid-template-columns: 1fr; }
 }

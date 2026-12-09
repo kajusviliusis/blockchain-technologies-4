@@ -1,0 +1,50 @@
+@use "../styles/variables" as v;
+
+.wallet-info {
+  .wallet-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.25rem; }
+  h2 { margin-bottom: 0; }
+  .connection-status {
+    display: inline-flex;
+    width: fit-content;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: v.$accent-soft;
+    color: #155c51;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .connection-status--loading { background: #f0f3f2; color: v.$ink; }
+  .connection-status--attention { background: #fff0ee; color: v.$danger; }
+  .wallet-facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.3fr);
+    gap: 1rem;
+    margin: 1.25rem 0;
+    code, strong { display: block; overflow-wrap: anywhere; font-size: 0.88rem; }
+  }
+  .address-disclosure {
+    min-width: 0;
+    summary {
+      width: fit-content;
+      color: v.$ink;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.88rem;
+      font-weight: 650;
+      cursor: pointer;
+      &:focus-visible { outline: 3px solid #d38b22; outline-offset: 3px; }
+    }
+    code { margin-top: 0.35rem; font-weight: 400; }
+  }
+}
+
+@media (max-width: 56rem) {
+  .wallet-info .wallet-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 38rem) {
+  .wallet-info {
+    .wallet-heading { flex-wrap: wrap; }
+    .wallet-facts { grid-template-columns: 1fr; }
+  }
+}
