@@ -1,5 +1,5 @@
 import { Contract, getAddress, isAddress } from "ethers";
-import type { BrowserProvider } from "ethers";
+import type { BrowserProvider, ContractTransactionResponse, Signer } from "ethers";
 
 export const LOCAL_CHAIN_ID = 31337;
 
@@ -32,6 +32,8 @@ export interface MarketplaceSnapshot {
   activeAccountCredit: bigint;
   contractBalance: bigint;
 }
+
+export type MarketplaceAction = "purchase" | "confirmOrder" | "confirmDelivery" | "confirmReceipt" | "cancelOrder" | "withdraw";
 
 // patikriname ar gauti duomenys atitinka reikiama struktura
 function parseDeployment(value: unknown): DeploymentConfig {
@@ -112,4 +114,31 @@ export async function readMarketplace(config: DeploymentConfig, provider: Browse
     activeAccountCredit: credit,
     contractBalance: balance,
   };
+}
+
+export async function sendMarketplaceTransaction(
+  config: DeploymentConfig,
+  signer: Signer,
+  action: MarketplaceAction,
+  price: bigint,
+  courier?: string,
+): Promise<ContractTransactionResponse> {
+  const contract = new Contract(config.address, JSON.stringify(config.abi), signer);
+
+  switch (action) {
+    case "purchase":
+      // value perduoda tikslia bigint kaina wei vienetais
+      return contract.getFunction("purchase").send({ value: price });
+    case "confirmOrder":
+      if (!courier) throw new Error("Enter a courier address.");
+      return contract.getFunction("confirmOrder").send(courier);
+    case "confirmDelivery":
+      return contract.getFunction("confirmDelivery").send();
+    case "confirmReceipt":
+      return contract.getFunction("confirmReceipt").send();
+    case "cancelOrder":
+      return contract.getFunction("cancelOrder").send();
+    case "withdraw":
+      return contract.getFunction("withdraw").send();
+  }
 }

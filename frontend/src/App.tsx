@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserProvider, getAddress, isAddress } from "ethers";
 import type { Eip1193Provider } from "ethers";
-import { loadDeployment, LOCAL_CHAIN_ID, readMarketplace } from "./marketplace";
-import type { DeploymentConfig, MarketplaceSnapshot } from "./marketplace";
+import { loadDeployment, LOCAL_CHAIN_ID, readMarketplace, sendMarketplaceTransaction } from "./marketplace";
+import type { DeploymentConfig, MarketplaceAction, MarketplaceSnapshot } from "./marketplace";
 import WalletInfo from "./components/WalletInfo";
 import OrderDetails from "./components/OrderDetails";
+import OrderActions from "./components/OrderActions";
 import "./App.styles.scss";
 
 // papildome Eip1193Provider tipa ivykiu klausymo metodais
@@ -37,6 +38,22 @@ interface ConnectionState {
   isLoading: boolean;
 }
 
+interface TransactionState {
+  phase: "approval" | "pending" | "success" | "error";
+  message: string;
+}
+
+function transactionError(error: unknown): string {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    if (error.code === 4001 || error.code === "ACTION_REJECTED") return "Transaction rejected in MetaMask.";
+    if (error.code === "CALL_EXCEPTION") {
+      const reason = "reason" in error && typeof error.reason === "string" ? error.reason : null;
+      return reason ? `Contract rejected transaction: ${reason}` : "Contract rejected transaction.";
+    }
+  }
+  return error instanceof Error ? error.message : "Transaction failed. Check MetaMask and the local node.";
+}
+
 const INITIAL_CONNECTION_STATE: ConnectionState = {
   account: null,
   chainId: null,
@@ -50,8 +67,13 @@ export default function App() {
   // useState saugo konfiguracijos ir prisijungimo duomenis tarp renderinimu
   const [deployment, setDeployment] = useState<DeploymentState>({ status: "loading" });
   const [connection, setConnection] = useState<ConnectionState>(INITIAL_CONNECTION_STATE);
-  // useRef saugo reiksme tarp renderinimu nesukeldamas naujo renderinimo
+  const [transaction, setTransaction] = useState<TransactionState | null>(null);
+  // requestId neleidzia senam skaitymui pakeisti naujesniu duomenu
   const requestId = useRef(0);
+  // transactionId atmeta rezultatus po paskyros ar tinklo keitimo
+  const transactionId = useRef(0);
+  // transactionPending uzrakina pakartotini veiksma iki operacijos pabaigos
+  const transactionPending = useRef(false);
 
   // uzkrauname konfiguracija komponentui uzsikrovus
   useEffect(() => {
@@ -152,6 +174,66 @@ export default function App() {
     }
   }, [deployment]);
 
+  // vienas handleris valdo visu sesiu sutarties veiksmu eiga
+  async function executeTransaction(action: MarketplaceAction, courier?: string) {
+    if (transactionPending.current || deployment.status !== "ready" || !connection.account ||
+        connection.chainId !== LOCAL_CHAIN_ID || !connection.snapshot || !window.ethereum?.isMetaMask) return;
+
+    const account = connection.account;
+    const snapshot = connection.snapshot;
+    const ethereum = window.ethereum;
+    const currentTransaction = ++transactionId.current;
+    transactionPending.current = true;
+    // faze atskiria pinigines patvirtinima nuo bloko patvirtinimo
+    setTransaction({ phase: "approval", message: "Waiting for MetaMask confirmation..." });
+
+    try {
+      const accounts: unknown = await ethereum.request({ method: "eth_accounts" });
+      if (!Array.isArray(accounts) || typeof accounts[0] !== "string" ||
+          !isAddress(accounts[0]) || getAddress(accounts[0]) !== account) {
+        throw new Error("Active MetaMask account changed. Refresh and try again.");
+      }
+
+      const provider = new BrowserProvider(ethereum);
+      try {
+        if (Number((await provider.getNetwork()).chainId) !== LOCAL_CHAIN_ID) {
+          throw new Error("Switch MetaMask to the local Hardhat network (chain ID 31337).");
+        }
+        if (await provider.getCode(deployment.config.address) === "0x") {
+          throw new Error("No contract found at the deployment address. Redeploy and reload.");
+        }
+
+        // signer leidzia siusti transakcijas pasirinktos paskyros vardu
+        const signer = await provider.getSigner(account);
+        if (currentTransaction !== transactionId.current) {
+          throw new Error("Active MetaMask account changed. Refresh and try again.");
+        }
+        const tx = await sendMarketplaceTransaction(deployment.config, signer, action, snapshot.price, courier);
+
+        if (currentTransaction === transactionId.current) {
+          setTransaction({ phase: "pending", message: "Pending transaction confirmation..." });
+        }
+        // tx.wait laukia bloko patvirtinimo pries rodant sekme
+        const receipt = await tx.wait();
+        if (!receipt || receipt.status !== 1) throw new Error("Transaction was not confirmed successfully.");
+      } finally {
+        provider.destroy();
+      }
+
+      if (currentTransaction === transactionId.current) {
+        setTransaction({ phase: "success", message: "Transaction confirmed." });
+      }
+      await refreshWallet(false);
+    } catch (error) {
+      if (currentTransaction === transactionId.current) {
+        setTransaction({ phase: "error", message: transactionError(error) });
+      }
+    } finally {
+      transactionPending.current = false;
+      if (currentTransaction !== transactionId.current) setTransaction(null);
+    }
+  }
+
   // atnaujiname pinigines busena ir registruojame ivykiu klausytojus
   useEffect(() => {
     if (deployment.status === "loading") return;
@@ -163,7 +245,14 @@ export default function App() {
     }
 
     // pasikeitus paskyrai ar tinklui atnaujiname pinigines busena
-    const onWalletChange = () => { void refreshWallet(false); };
+    const onWalletChange = () => {
+      ++transactionId.current;
+      // ankstesnes paskyros rezultatas dingsta o vykdoma operacija lieka uzrakinta
+      setTransaction(transactionPending.current
+        ? { phase: "pending", message: "A previous wallet operation is still in progress..." }
+        : null);
+      void refreshWallet(false);
+    };
     ethereum.on("accountsChanged", onWalletChange);
     ethereum.on("chainChanged", onWalletChange);
     void refreshWallet(false);
@@ -171,6 +260,7 @@ export default function App() {
     return () => {
       // ignoruojame senus atsakymus ir pasaliname ivykiu klausytojus
       ++requestId.current;
+      ++transactionId.current;
       ethereum.removeListener("accountsChanged", onWalletChange);
       ethereum.removeListener("chainChanged", onWalletChange);
     };
@@ -185,6 +275,8 @@ export default function App() {
   else if (connection.readError) connectionStatus = "Contract unavailable";
   else if (connection.account) connectionStatus = "Connected";
 
+  const isPending = transaction?.phase === "approval" || transaction?.phase === "pending";
+
   return (
     <main className="marketplace-app">
       <h1>Decentralized Marketplace</h1>
@@ -193,7 +285,7 @@ export default function App() {
         account={connection.account}
         chainId={connection.chainId}
         contractAddress={deployment.status === "ready" ? deployment.config.address : null}
-        canConnect={!connection.isLoading && deployment.status !== "loading" && Boolean(window.ethereum?.isMetaMask)}
+        canConnect={!connection.isLoading && !isPending && deployment.status !== "loading" && Boolean(window.ethereum?.isMetaMask)}
         onConnect={() => void refreshWallet(true)}
       />
       {deployment.status === "error" && <p role="alert">{deployment.message}</p>}
@@ -201,10 +293,19 @@ export default function App() {
       {connection.readError && <p role="alert">{connection.readError}</p>}
       {connection.account && !connection.walletError && deployment.status === "ready" && (
         <>
-          <button type="button" onClick={() => void refreshWallet(false)} disabled={connection.isLoading}>
+          <button type="button" onClick={() => void refreshWallet(false)} disabled={connection.isLoading || isPending}>
             Refresh
           </button>
           {connection.snapshot && <OrderDetails account={connection.account} snapshot={connection.snapshot} />}
+          {connection.snapshot && (
+            <OrderActions
+              account={connection.account}
+              snapshot={connection.snapshot}
+              isPending={isPending}
+              onAction={(action, courier) => { void executeTransaction(action, courier); }}
+            />
+          )}
+          {transaction && <p role={transaction.phase === "error" ? "alert" : "status"}>{transaction.message}</p>}
         </>
       )}
     </main>
