@@ -121,6 +121,29 @@ describe("Marketplace", () => {
     }
   });
 
+  test("seller cannot purchase their own product", async () => {
+    const before = await snapshot();
+
+    await assert.rejects(async () => {
+      const tx = await contract.purchase({ value: price });
+      await tx.wait();
+    }, /Seller cannot purchase/);
+
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("second purchase cannot replace the buyer or escrow", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    const before = await snapshot();
+
+    await assert.rejects(async () => {
+      const tx = await contract.connect(unrelated).purchase({ value: price });
+      await tx.wait();
+    }, /Invalid order status/);
+
+    assert.deepEqual(await snapshot(), before);
+  });
+
   test("unrelated account cannot confirm delivery", async () => {
     await (await contract.connect(buyer).purchase({ value: price })).wait();
     await (await contract.confirmOrder(await courier.getAddress())).wait();
@@ -162,6 +185,93 @@ describe("Marketplace", () => {
 
     await assert.rejects(contract.connect(buyer).withdraw(), /No funds to withdraw/);
 
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("unrelated account cannot confirm a purchased order", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    const before = await snapshot();
+
+    await assert.rejects(async () => {
+      const tx = await contract.connect(unrelated).confirmOrder(await courier.getAddress());
+      await tx.wait();
+    }, /Only seller/);
+
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("unrelated account cannot confirm receipt", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    await (await contract.confirmOrder(await courier.getAddress())).wait();
+    await (await contract.connect(courier).confirmDelivery()).wait();
+    const before = await snapshot();
+
+    await assert.rejects(async () => {
+      const tx = await contract.connect(unrelated).confirmReceipt();
+      await tx.wait();
+    }, /Only buyer/);
+
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("zero, seller and buyer addresses cannot be couriers", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    const before = await snapshot();
+
+    for (const [address, reason] of [
+      [ethers.ZeroAddress, /Courier cannot be zero address/],
+      [await seller.getAddress(), /Courier must be distinct/],
+      [await buyer.getAddress(), /Courier must be distinct/],
+    ]) {
+      await assert.rejects(async () => {
+        const tx = await contract.confirmOrder(address);
+        await tx.wait();
+      }, reason);
+      assert.deepEqual(await snapshot(), before);
+    }
+  });
+
+  test("unrelated account cannot cancel a purchased order", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    const before = await snapshot();
+
+    await assert.rejects(async () => {
+      const tx = await contract.connect(unrelated).cancelOrder();
+      await tx.wait();
+    }, /Only buyer/);
+
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("second receipt confirmation cannot increase seller credit", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    await (await contract.confirmOrder(await courier.getAddress())).wait();
+    await (await contract.connect(courier).confirmDelivery()).wait();
+    await (await contract.connect(buyer).confirmReceipt()).wait();
+    const before = await snapshot();
+
+    await assert.rejects(async () => {
+      const tx = await contract.connect(buyer).confirmReceipt();
+      await tx.wait();
+    }, /Invalid order status/);
+
+    assert.equal(await contract.credits(await seller.getAddress()), price);
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("unrelated account cannot withdraw seller credit", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    await (await contract.confirmOrder(await courier.getAddress())).wait();
+    await (await contract.connect(courier).confirmDelivery()).wait();
+    await (await contract.connect(buyer).confirmReceipt()).wait();
+    const before = await snapshot();
+
+    await assert.rejects(async () => {
+      const tx = await contract.connect(unrelated).withdraw();
+      await tx.wait();
+    }, /No funds to withdraw/);
+
+    assert.equal(await contract.credits(await unrelated.getAddress()), 0n);
     assert.deepEqual(await snapshot(), before);
   });
 });

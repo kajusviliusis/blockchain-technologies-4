@@ -124,9 +124,9 @@ Veikiant vietiniam tinklui, antrame terminale vykdoma komanda:
 npm test
 ```
 
-Kiekvienam testui įdiegiama atskira sutartis. Tikrinami 8 scenarijai: pradinė būsena, sėkmingas pirkimas ir atsiskaitymas, atšaukimas ir lėšų grąžinimas, netinkama mokėjimo suma, svetimo dalyvio pristatymo patvirtinimas, gavimo patvirtinimas iki pristatymo, atšaukimas po pardavėjo patvirtinimo ir pakartotinis lėšų atsiėmimas.
+Kiekvienam testui įdiegiama atskira sutartis. Testai apima sėkmingą užsakymą ir grąžinimą, netinkamus mokėjimus bei adresus, dalyvių teises ir pakartotinių veiksmų atmetimą. **Rezultatas:** visi 16 automatinių testų įvykdyti sėkmingai.
 
-**Rezultatas:** visi 8 testai įvykdyti sėkmingai.
+Iš naujo paleidus „Hardhat“ mazgą, „MetaMask“ gali naudoti pasenusį paskyros `nonce`. Gavus klaidą „Nonce too high“, reikia vietiniame tinkle išvalyti atitinkamos bandomosios paskyros transakcijų istoriją („Delete activity and nonce data“).
 
 ## Apribojimai
 
