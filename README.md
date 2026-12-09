@@ -150,9 +150,17 @@ Užsakymo patvirtinimas ir kurjerio paskyrimas
 
 ![Apmokėtas užsakymas ir kurjerio įvedimas](docs/screenshots/purchased.png)
 
+Netinkamo kurjerio adreso klaida
+
+![Netinkamo kurjerio adreso klaida](docs/screenshots/invalid-courier.png)
+
 Užbaigtas užsakymas
 
 ![Užbaigtas užsakymas ir pardavėjo kreditas](docs/screenshots/completed.png)
+
+Atšauktas užsakymas ir pirkėjo kreditas
+
+![Atšauktas užsakymas ir pirkėjo kreditas](docs/screenshots/cancelled.png)
 
 ## Testavimas
 
