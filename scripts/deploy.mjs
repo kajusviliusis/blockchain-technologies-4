@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { ethers } from "ethers";
 
 const rpcUrl = "http://127.0.0.1:8545";
@@ -28,8 +28,11 @@ async function main() {
     await contract.waitForDeployment();
     const address = await contract.getAddress();
 
-    // issaugome sutarties adresa tinklo ID ir ABI frontend integracijai
-    await writeFile("deployment.json", `${JSON.stringify({ address, chainId: Number(network.chainId), abi }, null, 2)}\n`);
+    // issaugome tuos pacius diegimo duomenis abiem failams
+    const deploymentData = `${JSON.stringify({ address, chainId: Number(network.chainId), abi }, null, 2)}\n`;
+    await mkdir("frontend/public", { recursive: true });
+    await writeFile("deployment.json", deploymentData);
+    await writeFile("frontend/public/deployment.json", deploymentData);
 
     console.log(`Contract: ${address}`);
     console.log(`Product: ${productName}`);

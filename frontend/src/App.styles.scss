@@ -1,6 +1,9 @@
 .marketplace-app {
+  box-sizing: border-box;
   min-height: 100vh;
   display: grid;
+  align-content: center;
+  gap: 1.5rem;
   place-items: center;
   padding: 2rem;
   background: #f5f7fa;
@@ -9,8 +12,44 @@
   text-align: center;
 
   h1 {
+    margin: 0;
     font-size: clamp(2rem, 5vw, 3rem);
     line-height: 1.2;
+  }
+
+  section {
+    box-sizing: border-box;
+    width: min(100%, 42rem);
+    padding: 1.5rem;
+    border: 1px solid #d5dbe2;
+    border-radius: 0.75rem;
+    background: #fff;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: #174a87;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 3px solid #f59e0b;
+      outline-offset: 3px;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  [role="alert"] {
+    color: #a32020;
   }
 }
 
