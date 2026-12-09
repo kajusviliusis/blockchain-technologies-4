@@ -9,3 +9,6 @@ secrets/
 *.pem
 *.key
 .DS_Store
+frontend/dist/
+frontend/.vite/
+frontend/public/deployment.json

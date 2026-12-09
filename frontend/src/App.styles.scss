@@ -1,0 +1,19 @@
+.marketplace-app {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: #f5f7fa;
+  color: #1d2733;
+  font-family: system-ui, sans-serif;
+  text-align: center;
+
+  h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1.2;
+  }
+}
+
+body {
+  margin: 0;
+}

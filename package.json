@@ -7,11 +7,23 @@
     "node": "hardhat node --hostname 127.0.0.1 --port 8545",
     "compile": "node scripts/compile.mjs",
     "deploy": "npm run compile && node scripts/deploy.mjs",
-    "test": "npm run compile && node --test tests/*.test.mjs"
+    "test": "npm run compile && node --test tests/*.test.mjs",
+    "dev": "vite --config frontend/vite.config.ts",
+    "build": "tsc --project frontend/tsconfig.json && vite build --config frontend/vite.config.ts"
   },
   "devDependencies": {
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "5.2.0",
     "ethers": "6.15.0",
     "hardhat": "3.21.2",
-    "solc": "0.8.30"
+    "sass": "1.109.0",
+    "solc": "0.8.30",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   }
 }
