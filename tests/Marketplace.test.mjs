@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { ethers } from "ethers";
+import solc from "solc";
 
 const productName = "Mechanical Keyboard";
 const price = ethers.parseEther("1");
@@ -9,6 +10,7 @@ const status = { available: 0n, purchased: 1n, confirmed: 2n, delivered: 3n, com
 
 let provider;
 let artifact;
+let receiverArtifact;
 let seller;
 let buyer;
 let courier;
@@ -19,6 +21,16 @@ before(async () => {
   provider = new ethers.JsonRpcProvider("http://127.0.0.1:8545", undefined, { cacheTimeout: -1 });
   assert.equal((await provider.getNetwork()).chainId, 31337n);
   artifact = JSON.parse(await readFile("artifacts/Marketplace.json", "utf8"));
+  const receiverSource = await readFile("tests/fixtures/WithdrawalReceiver.sol", "utf8");
+  const receiverInput = {
+    language: "Solidity",
+    sources: { "WithdrawalReceiver.sol": { content: receiverSource } },
+    settings: { outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } } },
+  };
+  const receiverOutput = JSON.parse(solc.compile(JSON.stringify(receiverInput)));
+  assert.equal(receiverOutput.errors?.filter((error) => error.severity === "error").length ?? 0, 0);
+  const compiledReceiver = receiverOutput.contracts["WithdrawalReceiver.sol"].WithdrawalReceiver;
+  receiverArtifact = { abi: compiledReceiver.abi, bytecode: `0x${compiledReceiver.evm.bytecode.object}` };
   [seller, buyer, courier, unrelated] = await provider.listAccounts();
   assert.ok(unrelated, "Four unlocked accounts are required");
 });
@@ -44,6 +56,13 @@ async function snapshot() {
     buyerCredit: await contract.credits(await buyer.getAddress()),
     balance: await provider.getBalance(await contract.getAddress()),
   };
+}
+
+async function deployReceiver() {
+  const factory = new ethers.ContractFactory(receiverArtifact.abi, receiverArtifact.bytecode, seller);
+  const receiver = await factory.deploy(await contract.getAddress());
+  await receiver.waitForDeployment();
+  return receiver;
 }
 
 describe("Marketplace", () => {
@@ -273,5 +292,83 @@ describe("Marketplace", () => {
 
     assert.equal(await contract.credits(await unrelated.getAddress()), 0n);
     assert.deepEqual(await snapshot(), before);
+  });
+
+  test("constructor rejects an empty product name", async () => {
+    const factory = new ethers.ContractFactory(artifact.abi, artifact.bytecode, seller);
+
+    await assert.rejects(factory.deploy("", price), /Product name is required/);
+  });
+
+  test("constructor rejects a zero price", async () => {
+    const factory = new ethers.ContractFactory(artifact.abi, artifact.bytecode, seller);
+
+    await assert.rejects(factory.deploy(productName, 0n), /Price must be positive/);
+  });
+
+  test("seller cannot withdraw before buyer confirms receipt", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    await (await contract.confirmOrder(await courier.getAddress())).wait();
+    await (await contract.connect(courier).confirmDelivery()).wait();
+    const before = await snapshot();
+
+    await assert.rejects(contract.withdraw(), /No funds to withdraw/);
+
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("courier cannot confirm delivery twice", async () => {
+    await (await contract.connect(buyer).purchase({ value: price })).wait();
+    await (await contract.confirmOrder(await courier.getAddress())).wait();
+    await (await contract.connect(courier).confirmDelivery()).wait();
+    const before = await snapshot();
+
+    await assert.rejects(contract.connect(courier).confirmDelivery(), /Invalid order status/);
+
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("failed ETH transfer preserves withdrawal credit", async () => {
+    const receiver = await deployReceiver();
+    const receiverAddress = await receiver.getAddress();
+    await (await receiver.connect(buyer).purchase({ value: price })).wait();
+    await (await receiver.cancelOrder()).wait();
+    await (await receiver.setRejectEther(true)).wait();
+    const before = await snapshot();
+    assert.equal(await contract.credits(receiverAddress), price);
+    assert.equal(await provider.getBalance(receiverAddress), 0n);
+
+    // atmetus ETH pervedima kreditas lieka nepakeistas
+    await assert.rejects(receiver.withdraw(), /Transfer failed/);
+
+    assert.deepEqual(await snapshot(), before);
+    assert.equal(await contract.credits(receiverAddress), price);
+    assert.equal(await provider.getBalance(receiverAddress), 0n);
+    await (await receiver.setRejectEther(false)).wait();
+    await (await receiver.withdraw()).wait();
+    assert.equal(await contract.credits(receiverAddress), 0n);
+    assert.equal(await provider.getBalance(await contract.getAddress()), 0n);
+    assert.equal(await provider.getBalance(receiverAddress), price);
+  });
+
+  test("reentrant withdrawal cannot take funds twice", async () => {
+    const receiver = await deployReceiver();
+    const receiverAddress = await receiver.getAddress();
+    await (await receiver.connect(buyer).purchase({ value: price })).wait();
+    await (await receiver.cancelOrder()).wait();
+    await (await receiver.setReenter(true)).wait();
+    assert.equal(await contract.credits(receiverAddress), price);
+    assert.equal(await provider.getBalance(receiverAddress), 0n);
+
+    // gavus ETH bandoma atsiimti lesas dar karta
+    await (await receiver.withdraw()).wait();
+
+    assert.equal(await receiver.reentryAttempted(), true);
+    assert.equal(await receiver.creditBeforeReentry(), 0n);
+    assert.equal(await receiver.reentryRejected(), true);
+    assert.equal(await provider.getBalance(receiverAddress), price);
+    assert.equal(await contract.credits(receiverAddress), 0n);
+    assert.equal(await provider.getBalance(await contract.getAddress()), 0n);
+    assert.equal((await contract.order()).status, status.cancelled);
   });
 });

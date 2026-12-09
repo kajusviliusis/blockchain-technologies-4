@@ -45,8 +45,6 @@ interface TransactionState {
 }
 
 const revertMessages: Record<string, string> = {
-  "Product name is required": "Būtinas prekės pavadinimas.",
-  "Price must be positive": "Kaina turi būti didesnė už nulį.",
   "Only seller": "Šį veiksmą gali atlikti tik pardavėjas.",
   "Only buyer": "Šį veiksmą gali atlikti tik pirkėjas.",
   "Only courier": "Šį veiksmą gali atlikti tik kurjeris.",
@@ -65,7 +63,7 @@ const userErrorMessages = new Set([
   "„MetaMask“ grąžino netinkamą paskyrų sąrašą.",
   "„MetaMask“ grąžino netinkamą paskyros adresą.",
   "Pasirinkite vietinį „Hardhat“ tinklą (grandinės ID 31337).",
-  "Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir perkraukite puslapį.",
+  "Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir atnaujinkite duomenis.",
   "Nepavyko nuskaityti prekyvietės duomenų.",
   "Netinkami užsakymo duomenys.",
   "Pasikeitė aktyvi paskyra. Atnaujinkite duomenis ir bandykite dar kartą.",
@@ -100,6 +98,8 @@ const INITIAL_CONNECTION_STATE: ConnectionState = {
 export default function App() {
   // useState saugo konfiguracijos ir prisijungimo duomenis tarp renderinimu
   const [deployment, setDeployment] = useState<DeploymentState>({ status: "loading" });
+  // ref saugo naujausia konfiguracija ivykiu klausytojams
+  const deploymentRef = useRef<DeploymentState>({ status: "loading" });
   const [connection, setConnection] = useState<ConnectionState>(INITIAL_CONNECTION_STATE);
   const [transaction, setTransaction] = useState<TransactionState | null>(null);
   // requestId neleidzia senam skaitymui pakeisti naujesniu duomenu
@@ -117,14 +117,18 @@ export default function App() {
     async function loadConfiguration() {
       try {
         const config = await loadDeployment();
-        if (active) setDeployment({ status: "ready", config });
+        if (active) {
+          deploymentRef.current = { status: "ready", config };
+          setDeployment(deploymentRef.current);
+        }
       } catch (error) {
         if (active) {
           if (!(error instanceof Error && userErrorMessages.has(error.message))) console.error("Deployment loading failed", error);
-          setDeployment({
+          deploymentRef.current = {
             status: "error",
             message: error instanceof Error && userErrorMessages.has(error.message) ? error.message : "Nepavyko įkelti diegimo duomenų.",
-          });
+          };
+          setDeployment(deploymentRef.current);
         }
       }
     }
@@ -135,11 +139,34 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  // useCallback islaiko ta pacia funkcijos nuoroda kol deployment nesikeicia
-  const refreshWallet = useCallback(async (requestAccess: boolean) => {
+  // useCallback islaiko ta pacia funkcijos nuoroda ivykiu klausytojams
+  const refreshWallet = useCallback(async (requestAccess: boolean, reloadDeployment = false) => {
     // vienas atnaujinimas nuskaito pinigine ir sutarties duomenis
     const currentRequest = ++requestId.current;
     setConnection(INITIAL_CONNECTION_STATE);
+
+    let currentDeployment = deploymentRef.current;
+    if (reloadDeployment) {
+      try {
+        const config = await loadDeployment();
+        if (currentRequest !== requestId.current) return;
+        if (currentDeployment.status === "ready" && currentDeployment.config.address !== config.address) setTransaction(null);
+        currentDeployment = { status: "ready", config };
+        deploymentRef.current = currentDeployment;
+        setDeployment(currentDeployment);
+      } catch (error) {
+        if (currentRequest !== requestId.current) return;
+        if (!(error instanceof Error && userErrorMessages.has(error.message))) console.error("Deployment loading failed", error);
+        currentDeployment = {
+          status: "error",
+          message: error instanceof Error && userErrorMessages.has(error.message) ? error.message : "Nepavyko įkelti diegimo duomenų.",
+        };
+        deploymentRef.current = currentDeployment;
+        setDeployment(currentDeployment);
+        setConnection({ ...INITIAL_CONNECTION_STATE, isLoading: false });
+        return;
+      }
+    }
 
     const ethereum = window.ethereum;
     if (!ethereum?.isMetaMask) {
@@ -175,13 +202,13 @@ export default function App() {
         if (chainId !== LOCAL_CHAIN_ID) {
           throw new Error("Pasirinkite vietinį „Hardhat“ tinklą (grandinės ID 31337).");
         }
-        if (deployment.status === "ready") {
+        if (currentDeployment.status === "ready") {
           readingContract = true;
-          if (await provider.getCode(deployment.config.address) === "0x") {
-            throw new Error("Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir perkraukite puslapį.");
+          if (await provider.getCode(currentDeployment.config.address) === "0x") {
+            throw new Error("Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir atnaujinkite duomenis.");
           }
           if (account) {
-            snapshot = await readMarketplace(deployment.config, provider, account);
+            snapshot = await readMarketplace(currentDeployment.config, provider, account);
           }
         }
 
@@ -210,7 +237,7 @@ export default function App() {
         });
       }
     }
-  }, [deployment]);
+  }, []);
 
   // vienas handleris valdo visu sesiu sutarties veiksmu eiga
   async function executeTransaction(action: MarketplaceAction, courier?: string) {
@@ -238,7 +265,7 @@ export default function App() {
           throw new Error("Pasirinkite vietinį „Hardhat“ tinklą (grandinės ID 31337).");
         }
         if (await provider.getCode(deployment.config.address) === "0x") {
-          throw new Error("Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir perkraukite puslapį.");
+          throw new Error("Nurodytu adresu sutartis nerasta. Įdiekite ją iš naujo ir atnaujinkite duomenis.");
         }
 
         // signer leidzia siusti transakcijas pasirinktos paskyros vardu
@@ -302,7 +329,7 @@ export default function App() {
       ethereum.removeListener("accountsChanged", onWalletChange);
       ethereum.removeListener("chainChanged", onWalletChange);
     };
-  }, [deployment, refreshWallet]);
+  }, [deployment.status, refreshWallet]);
 
   // prisijungimo statusa nustatome pagal jau turima busena
   let connectionStatus: ConnectionStatus = "disconnected";
@@ -346,7 +373,7 @@ export default function App() {
           contractAddress={deployment.status === "ready" ? deployment.config.address : null}
           canConnect={!connection.isLoading && !isPending && deployment.status !== "loading" && Boolean(window.ethereum?.isMetaMask)}
           onConnect={() => void refreshWallet(true)}
-          onRefresh={() => void refreshWallet(false)}
+          onRefresh={() => void refreshWallet(false, true)}
         />
 
         {connection.account && connection.snapshot && !connection.walletError && deployment.status === "ready" ? (
