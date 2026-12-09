@@ -1,4 +1,5 @@
-import { getAddress, isAddress } from "ethers";
+import { Contract, getAddress, isAddress } from "ethers";
+import type { BrowserProvider } from "ethers";
 
 export const LOCAL_CHAIN_ID = 31337;
 
@@ -7,6 +8,29 @@ export interface DeploymentConfig {
   address: string;
   chainId: number;
   abi: Array<unknown>;
+}
+
+// reiksmes atitinka Solidity enum OrderStatus tvarka
+export enum OrderStatus {
+  Available,
+  Purchased,
+  Confirmed,
+  Delivered,
+  Completed,
+  Cancelled,
+}
+
+// bigint islaiko tikslias wei sumas be slankiojo kablelio paklaidu
+export interface MarketplaceSnapshot {
+  productName: string;
+  price: bigint;
+  seller: string;
+  buyer: string;
+  courier: string;
+  status: OrderStatus;
+  escrowedAmount: bigint;
+  activeAccountCredit: bigint;
+  contractBalance: bigint;
 }
 
 // patikriname ar gauti duomenys atitinka reikiama struktura
@@ -39,4 +63,53 @@ export async function loadDeployment(): Promise<DeploymentConfig> {
 
   const data: unknown = await response.json();
   return parseDeployment(data);
+}
+
+export async function readMarketplace(config: DeploymentConfig, provider: BrowserProvider, account: string): Promise<MarketplaceSnapshot> {
+  // ethers Contract sujungia diegimo adresa ABI ir teikeja
+  const contract = new Contract(config.address, JSON.stringify(config.abi), provider);
+
+  // public Solidity laukai turi automatinius getter metodus
+  // su Promise.all nepriklausomus duomenis nuskaitome kartu
+  const [name, price, seller, order, credit, balance]: Array<unknown> = await Promise.all([
+    contract.productName(),
+    contract.price(),
+    contract.seller(),
+    contract.order(),
+    contract.credits(account),
+    provider.getBalance(config.address),
+  ]);
+
+  // tikriname pagrindinius atsakymu tipus pries juos rodydami
+  if (
+    typeof name !== "string" ||
+    typeof price !== "bigint" ||
+    typeof seller !== "string" ||
+    !Array.isArray(order) || order.length !== 4 ||
+    typeof credit !== "bigint" ||
+    typeof balance !== "bigint"
+  ) {
+    throw new Error("Could not read marketplace data.");
+  }
+
+  const [buyer, courier, status, escrowedAmount]: Array<unknown> = order;
+  if (
+    typeof buyer !== "string" || typeof courier !== "string" ||
+    typeof status !== "bigint" || status < 0n || status > BigInt(OrderStatus.Cancelled) ||
+    typeof escrowedAmount !== "bigint"
+  ) {
+    throw new Error("Invalid order data.");
+  }
+
+  return {
+    productName: name,
+    price,
+    seller: getAddress(seller),
+    buyer: getAddress(buyer),
+    courier: getAddress(courier),
+    status: Number(status) as OrderStatus,
+    escrowedAmount,
+    activeAccountCredit: credit,
+    contractBalance: balance,
+  };
 }

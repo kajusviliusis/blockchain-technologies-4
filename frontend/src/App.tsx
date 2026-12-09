@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserProvider, getAddress, isAddress } from "ethers";
 import type { Eip1193Provider } from "ethers";
-import { loadDeployment, LOCAL_CHAIN_ID } from "./marketplace";
-import type { DeploymentConfig } from "./marketplace";
+import { loadDeployment, LOCAL_CHAIN_ID, readMarketplace } from "./marketplace";
+import type { DeploymentConfig, MarketplaceSnapshot } from "./marketplace";
+import WalletInfo from "./components/WalletInfo";
+import OrderDetails from "./components/OrderDetails";
 import "./App.styles.scss";
 
 // papildome Eip1193Provider tipa ivykiu klausymo metodais
@@ -25,23 +27,29 @@ type DeploymentState =
   | { status: "ready"; config: DeploymentConfig }
   | { status: "error"; message: string };
 
-// pinigines busena saugo paskyra tinkla klaida ir ikrovima
-interface WalletState {
+// viena busena sieja paskyra su jai nuskaitytais sutarties duomenimis
+interface ConnectionState {
   account: string | null;
   chainId: number | null;
-  error: string | null;
+  snapshot: MarketplaceSnapshot | null;
+  walletError: string | null;
+  readError: string | null;
   isLoading: boolean;
 }
 
+const INITIAL_CONNECTION_STATE: ConnectionState = {
+  account: null,
+  chainId: null,
+  snapshot: null,
+  walletError: null,
+  readError: null,
+  isLoading: true,
+};
+
 export default function App() {
-  // useState saugo konfiguracijos ir pinigines busenas tarp renderinimu
+  // useState saugo konfiguracijos ir prisijungimo duomenis tarp renderinimu
   const [deployment, setDeployment] = useState<DeploymentState>({ status: "loading" });
-  const [wallet, setWallet] = useState<WalletState>({
-    account: null,
-    chainId: null,
-    error: null,
-    isLoading: true,
-  });
+  const [connection, setConnection] = useState<ConnectionState>(INITIAL_CONNECTION_STATE);
   // useRef saugo reiksme tarp renderinimu nesukeldamas naujo renderinimo
   const requestId = useRef(0);
 
@@ -72,18 +80,20 @@ export default function App() {
 
   // useCallback islaiko ta pacia funkcijos nuoroda kol deployment nesikeicia
   const refreshWallet = useCallback(async (requestAccess: boolean) => {
-    // requestId atskiria vienu metu vykdomas pinigines uzklausas
+    // vienas atnaujinimas nuskaito pinigine ir sutarties duomenis
     const currentRequest = ++requestId.current;
-    setWallet({ account: null, chainId: null, error: null, isLoading: true });
+    setConnection(INITIAL_CONNECTION_STATE);
 
     const ethereum = window.ethereum;
     if (!ethereum?.isMetaMask) {
-      setWallet({ account: null, chainId: null, error: "Install MetaMask to connect a wallet.", isLoading: false });
+      setConnection({ ...INITIAL_CONNECTION_STATE, walletError: "Install MetaMask to connect a wallet.", isLoading: false });
       return;
     }
 
     let account: string | null = null;
     let chainId: number | null = null;
+    let snapshot: MarketplaceSnapshot | null = null;
+    let readingContract = false;
 
     try {
       // eth_accounts gauna paskyras o eth_requestAccounts praso prieigos
@@ -108,25 +118,34 @@ export default function App() {
         if (chainId !== LOCAL_CHAIN_ID) {
           throw new Error("Switch MetaMask to the local Hardhat network (chain ID 31337).");
         }
-        if (deployment.status === "ready" && await provider.getCode(deployment.config.address) === "0x") {
-          throw new Error("No contract found at the deployment address. Redeploy and reload.");
+        if (deployment.status === "ready") {
+          readingContract = true;
+          if (await provider.getCode(deployment.config.address) === "0x") {
+            throw new Error("No contract found at the deployment address. Redeploy and reload.");
+          }
+          if (account) {
+            snapshot = await readMarketplace(deployment.config, provider, account);
+          }
+        }
+
+        // requestId neleidzia senam atsakymui pakeisti naujesnes busenos
+        if (currentRequest === requestId.current) {
+          setConnection({ ...INITIAL_CONNECTION_STATE, account, chainId, snapshot, isLoading: false });
         }
       } finally {
         // destroy atlaisvina BrowserProvider naudojamus resursus
         provider.destroy();
       }
-
-      // busena atnaujina tik naujausios uzklausos atsakymas
-      if (currentRequest === requestId.current) {
-        setWallet({ account, chainId, error: null, isLoading: false });
-      }
     } catch (error) {
       if (currentRequest === requestId.current) {
         const isRejected = typeof error === "object" && error !== null && "code" in error && (error.code === 4001 || error.code === "ACTION_REJECTED");
-        setWallet({
+        const message = isRejected ? "Wallet connection was rejected." : error instanceof Error ? error.message : "Could not connect to MetaMask.";
+        setConnection({
+          ...INITIAL_CONNECTION_STATE,
           account,
           chainId,
-          error: isRejected ? "Wallet connection was rejected." : error instanceof Error ? error.message : "Could not connect to MetaMask.",
+          walletError: readingContract ? null : message,
+          readError: readingContract ? message : null,
           isLoading: false,
         });
       }
@@ -159,26 +178,35 @@ export default function App() {
 
   // prisijungimo statusa nustatome pagal jau turima busena
   let connectionStatus = "Wallet disconnected";
-  if (wallet.isLoading) connectionStatus = "Checking wallet";
+  if (connection.isLoading) connectionStatus = "Checking wallet";
   else if (!window.ethereum?.isMetaMask) connectionStatus = "MetaMask unavailable";
   else if (deployment.status === "error") connectionStatus = "Deployment unavailable";
-  else if (wallet.error) connectionStatus = "Connection unavailable";
-  else if (wallet.account) connectionStatus = "Connected";
+  else if (connection.walletError) connectionStatus = "Connection unavailable";
+  else if (connection.readError) connectionStatus = "Contract unavailable";
+  else if (connection.account) connectionStatus = "Connected";
 
   return (
     <main className="marketplace-app">
       <h1>Decentralized Marketplace</h1>
-      <section aria-label="Wallet connection">
-        <p>Status: {connectionStatus}</p>
-        <p>Account: {wallet.account ?? "Not connected"}</p>
-        <p>Network: {wallet.chainId === null ? "Unknown" : `Chain ${wallet.chainId}`}</p>
-        <p>Contract: {deployment.status === "ready" ? deployment.config.address : "Unavailable"}</p>
-        <button type="button" onClick={() => void refreshWallet(true)} disabled={wallet.isLoading || deployment.status === "loading" || !window.ethereum?.isMetaMask}>
-          Connect Wallet
-        </button>
-        {deployment.status === "error" && <p role="alert">{deployment.message}</p>}
-        {wallet.error && <p role="alert">{wallet.error}</p>}
-      </section>
+      <WalletInfo
+        status={connectionStatus}
+        account={connection.account}
+        chainId={connection.chainId}
+        contractAddress={deployment.status === "ready" ? deployment.config.address : null}
+        canConnect={!connection.isLoading && deployment.status !== "loading" && Boolean(window.ethereum?.isMetaMask)}
+        onConnect={() => void refreshWallet(true)}
+      />
+      {deployment.status === "error" && <p role="alert">{deployment.message}</p>}
+      {connection.walletError && <p role="alert">{connection.walletError}</p>}
+      {connection.readError && <p role="alert">{connection.readError}</p>}
+      {connection.account && !connection.walletError && deployment.status === "ready" && (
+        <>
+          <button type="button" onClick={() => void refreshWallet(false)} disabled={connection.isLoading}>
+            Refresh
+          </button>
+          {connection.snapshot && <OrderDetails account={connection.account} snapshot={connection.snapshot} />}
+        </>
+      )}
     </main>
   );
 }
